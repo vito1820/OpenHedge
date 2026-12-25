@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "openhedge"
+version = "0.1.0"
+description = "OpenHedge: The One-Person AI Multi-Pod Hedge Fund & Universal Combo Execution Exchange"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [
+  { name = "Weitong", email = "research@weitong.ai" }
+]
+keywords = [
+  "ai-agents",
+  "algorithmic-trading",
+  "quant",
+  "hyperliquid",
+  "polymarket",
+  "pod-shop",
+  "hedge-fund",
+  "mcp"
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+live-hl = ["eth-account>=0.11.0", "hyperliquid-python-sdk>=0.9.0"]
+
+[project.scripts]
+openhedge = "openhedge.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["openhedge*"]
+
+[tool.setuptools.package-data]
+openhedge = ["web/*"]

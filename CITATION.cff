@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+title: "OpenHedge: The One-Person AI Multi-Pod Hedge Fund & Universal Combo Execution Exchange"
+message: "If you use OpenHedge in your research or agentic trading systems, please cite it using this metadata."
+type: software
+authors:
+  - family-names: "Zhang"
+    given-names: "Weitong"
+    alias: "WeitongAI"
+repository-code: "https://github.com/vito1820/OpenHedge"
+license: "MIT"
+version: "0.1.0"
+date-released: "2026-12-25"
+keywords:
+  - "agentic-trading"
+  - "multi-strategy-hedge-fund"
+  - "pod-shop"
+  - "hyperliquid"
+  - "polymarket"
+  - "internal-crossing"
+  - "mcp"
