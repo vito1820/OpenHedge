@@ -1,34 +1,17 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import NumberFlow from '@number-flow/react'
 import { Toaster, toast } from 'sonner'
-import {
-  Activity,
-  ArrowLeftRight,
-  Bot,
-  BrainCircuit,
-  Command as CommandIcon,
-  Globe,
-  KeyRound,
-  Layers,
-  Moon,
-  Play,
-  Shield,
-  Sun,
-  Trophy,
-  XCircle,
-} from 'lucide-react'
 import { ComboStudio } from './components/ComboStudio'
 import { FreeMeshView } from './components/FreeMeshView'
 import { IntentDecoderLab } from './components/IntentDecoderLab'
 import { MagicComboHero } from './components/MagicComboHero'
 import { AgentOnboardingModal, CommandPaletteModal, LLMConfigModal } from './components/Modals'
-import { PodLeaderboardTable } from './components/PodLeaderboardTable'
+import { fmtSignedPct, fmtSignedUsd, PodLeaderboardTable } from './components/PodLeaderboardTable'
 import { downloadComboStrategyCardPng } from './components/ShareCardExporter'
-import { t } from './i18n'
 import type { ComboLeg, IntentDossier, IntentPlaybook, Lang } from './types'
 
 export const App: React.FC = () => {
-  const [lang, setLang] = useState<Lang>('zh')
+  const [lang, setLang] = useState<Lang>('en')
   const [theme, setTheme] = useState<'light' | 'dark'>('light')
   const [tab, setTab] = useState<'arena' | 'intent' | 'studio' | 'mesh'>('arena')
   const [state, setState] = useState<any>(null)
@@ -67,7 +50,7 @@ export const App: React.FC = () => {
       setState(sData)
       setMarkets(mData)
     } catch {
-      // ignore transient network error
+      // ignore
     }
   }, [])
 
@@ -105,9 +88,7 @@ export const App: React.FC = () => {
       await loadAll()
       if (data.ok) {
         toast.success(
-          `Epoch Cycle Complete: ${data.combos_deployed} Combos deployed · Internal Dark-Pool Crossed $${Number(
-            data.internal_dark_pool_crossed_usd || 0
-          ).toLocaleString()}`
+          `Epoch settled: ${data.combos_deployed} books rebalanced · $${Number(data.internal_dark_pool_crossed_usd || 0).toLocaleString()} crossed @ 0.0 bps`
         )
       }
     } finally {
@@ -125,7 +106,7 @@ export const App: React.FC = () => {
     const data = await res.json()
     if (data.ok) {
       await loadAll()
-      toast.success(`Switched Solo Fund Mandate: ${lang === 'zh' ? data.mandate.name_zh : data.mandate.name}`)
+      toast.success(`Mandate updated: ${lang === 'zh' ? data.mandate.name_zh : data.mandate.name}`)
     }
   }
 
@@ -138,10 +119,10 @@ export const App: React.FC = () => {
     const data = await res.json()
     if (data.ok) {
       await loadAll()
-      toast.success(`Deployed ${data.name} ($${Number(data.notional_usd).toLocaleString()}) across ${data.legs.length} legs`)
+      toast.success(`Executed ${data.name} ($${Number(data.notional_usd).toLocaleString()})`)
       setTab('arena')
     } else {
-      toast.error(data.error || 'Combo execution failed')
+      toast.error(data.error || 'Execution rejected')
     }
   }
 
@@ -154,7 +135,7 @@ export const App: React.FC = () => {
     const data = await res.json()
     if (data.ok) {
       await loadAll()
-      toast.success(`Unwound Combo · Realized PnL: $${data.realized_pnl}`)
+      toast.success(`Unwound book · Realized ${fmtSignedUsd(data.realized_pnl, 2)}`)
     }
   }
 
@@ -170,13 +151,13 @@ export const App: React.FC = () => {
         notional_usd: notionalUsd,
         slices: 5,
         interval_sec: 15,
-        note: '5-Slice Low-Impact OMS TWAP',
+        note: '5-Slice OMS TWAP',
       }),
     })
     const data = await res.json()
     if (data.ok) {
       await loadAll()
-      toast.success(`Armed 5-slice Sleeping-Agent TWAP on ${data.symbol} ($${notionalUsd.toLocaleString()})`)
+      toast.success(`Armed 5-slice TWAP on ${data.symbol} ($${notionalUsd.toLocaleString()})`)
     }
   }
 
@@ -189,7 +170,7 @@ export const App: React.FC = () => {
     const data = await res.json()
     if (data.ok) {
       await loadAll()
-      toast.success(`Solo CIO Desk now auto-${mode === 'COPY' ? 'copying' : 'fading'} ${leaderPodId} (25% scale)`)
+      toast.success(`CIO Desk ${mode === 'COPY' ? 'mirroring' : 'inverting'} ${leaderPodId} at 25% weight`)
     }
   }
 
@@ -203,7 +184,6 @@ export const App: React.FC = () => {
     if (data.ok) {
       setExternalDossier(data)
       setTab('intent')
-      toast.success(`Decoded live positions of ${data.subject_name}`)
     }
   }
 
@@ -227,84 +207,94 @@ export const App: React.FC = () => {
   const presets = state?.preset_combos || []
   const mandates = state?.mandates || []
 
-  const ribbonItems = [
+  const tapeQuotes = [
     ...(markets?.xyz_equity_perps || []).slice(0, 6),
-    ...(markets?.crypto_perps || []).slice(0, 4),
+    ...(markets?.crypto_perps || []).slice(0, 3),
   ]
+
+  const longUsd = fund?.long_exposure_usd ?? 0
+  const shortUsd = fund?.short_exposure_usd ?? 0
+  const grossUsd = Math.max(1, longUsd + shortUsd)
+  const longSharePct = Math.round((longUsd / grossUsd) * 100)
 
   return (
     <div>
-      <Toaster position="bottom-right" richColors theme={theme} />
+      <Toaster position="bottom-right" theme={theme} />
 
-      {/* Sticky Top Cockpit Bar */}
-      <header className="topbar">
-        <div className="topbar-inner">
-          <div className="brand-cluster">
-            <div className="brand-mark">OH</div>
-            <div>
-              <div className="brand-title">OpenHedge</div>
-              <div className="brand-sub">
-                <span className="live-dot" />
-                {t(lang, 'brandSub')}
-              </div>
+      {/* Top Architectural Masthead — Flush hairline, underline tabs, zero rounded pill clutter */}
+      <header className="masthead">
+        <div className="frame masthead-inner">
+          <div style={{ display: 'flex', alignItems: 'stretch', gap: 36 }}>
+            <div className="brand-lockup">
+              <span className="insignia" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+              </span>
+              <span className="brand-name">OpenHedge</span>
+              <span className="brand-divider">/</span>
+              <span className="brand-tag">
+                {lang === 'zh' ? '一人多策略自营基金台' : 'Multi-Pod Execution & Structuring'}
+              </span>
             </div>
+
+            <nav className="primary-nav">
+              <button className={`nav-link ${tab === 'arena' ? 'active' : ''}`} onClick={() => setTab('arena')}>
+                {lang === 'zh' ? '母基金账本' : 'Treasury & Pods'}
+              </button>
+              <button
+                className={`nav-link ${tab === 'intent' ? 'active' : ''}`}
+                onClick={() => {
+                  setExternalDossier(null)
+                  setTab('intent')
+                }}
+              >
+                {lang === 'zh' ? '基准追踪与意图' : 'Rival Intelligence'}
+              </button>
+              <button className={`nav-link ${tab === 'studio' ? 'active' : ''}`} onClick={() => setTab('studio')}>
+                {lang === 'zh' ? '多腿结构台' : 'Structurer'}
+              </button>
+              <button className={`nav-link ${tab === 'mesh' ? 'active' : ''}`} onClick={() => setTab('mesh')}>
+                {lang === 'zh' ? '13 路市场矩阵' : 'Market Matrix (13)'}
+              </button>
+            </nav>
           </div>
 
-          <nav className="nav-tabs">
-            <button className={`nav-tab ${tab === 'arena' ? 'active' : ''}`} onClick={() => setTab('arena')}>
-              <Trophy size={15} /> {t(lang, 'tabArena')}
+          <div className="masthead-tools">
+            <span className="live-indicator mono">
+              <span className="live-dot" />
+              24/7 L2
+            </span>
+            <button className="ctl ctl-xs mono" onClick={() => setCmdOpen(true)}>
+              ⌘K
             </button>
-            <button
-              className={`nav-tab ${tab === 'intent' ? 'active' : ''}`}
-              onClick={() => {
-                setExternalDossier(null)
-                setTab('intent')
-              }}
-            >
-              <BrainCircuit size={15} /> {t(lang, 'tabIntent')}
+            <button className="ctl ctl-xs" onClick={() => setAgentOpen(true)}>
+              {lang === 'zh' ? '接入 Agent' : 'Agents'}
             </button>
-            <button className={`nav-tab ${tab === 'studio' ? 'active' : ''}`} onClick={() => setTab('studio')}>
-              <Layers size={15} /> {t(lang, 'tabStudio')}
+            <button className="ctl ctl-xs" onClick={() => setLlmOpen(true)}>
+              {state?.llm_config?.configured ? 'LLM ●' : 'LLM'}
             </button>
-            <button className={`nav-tab ${tab === 'mesh' ? 'active' : ''}`} onClick={() => setTab('mesh')}>
-              <Globe size={15} /> {t(lang, 'tabMesh')}
-            </button>
-          </nav>
-
-          <div className="top-actions">
-            <button className="btn btn-sm" onClick={() => setCmdOpen(true)} title="Command Palette (⌘K)">
-              <CommandIcon size={13} /> <span className="kbd-badge">⌘K</span>
-            </button>
-            <button className="btn btn-sm" onClick={() => setLlmOpen(true)}>
-              <KeyRound size={13} color={state?.llm_config?.configured ? 'var(--emerald)' : 'currentColor'} />
-              {t(lang, 'apiKeyBtn')}
-            </button>
-            <button className="btn btn-sm" onClick={() => setAgentOpen(true)}>
-              <Bot size={14} color="var(--accent)" />
-              {t(lang, 'joinPodBtn')}
-            </button>
-            <button className="btn btn-sm" onClick={() => setLang(lang === 'zh' ? 'en' : 'zh')}>
+            <button className="ctl ctl-xs" onClick={() => setLang(lang === 'zh' ? 'en' : 'zh')}>
               {lang === 'zh' ? 'EN' : '中文'}
             </button>
-            <button className="btn btn-sm" onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>
-              {theme === 'light' ? <Moon size={14} /> : <Sun size={14} />}
+            <button className="ctl ctl-xs" onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>
+              {theme === 'light' ? 'Dark' : 'Light'}
             </button>
           </div>
         </div>
       </header>
 
-      <main className="shell">
-        {/* Live 24/7 Perps & Cross-Market Ticker Ribbon */}
-        {ribbonItems.length > 0 && (
-          <div className="ticker-ribbon">
-            {ribbonItems.map((q: any) => (
-              <div
-                key={q.symbol}
-                className="ticker-chip mono"
+      {/* Flush Monospace Market & Macro Tape */}
+      <div className="market-tape mono">
+        <div className="frame market-tape-inner">
+          {tapeQuotes.map((q: any) => (
+            <React.Fragment key={q.symbol}>
+              <span
+                className="tape-item"
                 onClick={() => {
                   setStudioDraft({
                     name: `${q.symbol.replace('xyz:', '')} Beta-Neutral Pair`,
-                    thesis: `Isolate 24/7 ${q.symbol} move (${q.funding_annual_pct}% funding APR) hedged against xyz:XYZ100`,
+                    thesis: `Isolate 24/7 ${q.symbol} move (${q.funding_annual_pct}% APR) hedged against xyz:XYZ100`,
                     legs: [
                       { symbol: q.symbol, side: 'LONG', weight: 0.5, leverage: 2 },
                       { symbol: 'xyz:XYZ100', side: 'SHORT', weight: 0.5, leverage: 2 },
@@ -314,21 +304,130 @@ export const App: React.FC = () => {
                 }}
               >
                 <strong>{q.symbol}</strong>
-                <span>${Number(q.price).toLocaleString()}</span>
-                <span className={q.change_24h_pct >= 0 ? 'text-up' : 'text-down'}>
-                  {q.change_24h_pct >= 0 ? '+' : ''}
-                  {q.change_24h_pct}%
-                </span>
-                <span style={{ fontSize: '0.7rem', color: 'var(--ink-muted)' }}>{q.funding_annual_pct}% APR</span>
-              </div>
-            ))}
-          </div>
-        )}
+                <span>{Number(q.price).toLocaleString()}</span>
+                <span className={q.change_24h_pct >= 0 ? 'pos' : 'neg'}>{fmtSignedPct(q.change_24h_pct)}</span>
+              </span>
+              <span className="tape-sep">·</span>
+            </React.Fragment>
+          ))}
+          {mesh?.macro_regime?.vix && (
+            <>
+              <span>
+                <strong className="muted">VIX</strong> {mesh.macro_regime.vix.value}
+              </span>
+              <span className="tape-sep">·</span>
+              <span>
+                <strong className="muted">US10Y</strong> {mesh.macro_regime.us10y_yield?.value}%
+              </span>
+              <span className="tape-sep">·</span>
+              <span>
+                <strong className="muted">USD/JPY</strong> {mesh.global_fx?.USDJPY}
+              </span>
+            </>
+          )}
+        </div>
+      </div>
 
-        {/* TAB 1: MASTER FUND & POD ARENA */}
+      <main className="frame">
+        {/* TAB 1: TREASURY & PODS */}
         {tab === 'arena' && (
           <div>
-            {/* 100x Instant Gratification Hero: 1-Sentence Idea -> Crash-Shielded Institutional Combo */}
+            {/* Asymmetric Editorial Hero Summary (BWM Observatory style — zero 4-box SaaS cards!) */}
+            <section className="hero-ledger">
+              <div className="hero-nav-col">
+                <div className="eyebrow">
+                  {lang === 'zh' ? `母基金总净值 · EPOCH ${fund?.epoch ?? 1}` : `MASTER TREASURY NAV · EPOCH ${fund?.epoch ?? 1}`}
+                </div>
+                <div className="hero-figure serif-num">
+                  $<NumberFlow value={fund?.fund_nav_usd ?? 1000000} format={{ maximumFractionDigits: 0 }} />
+                </div>
+                <div className="mono" style={{ fontSize: '0.82rem' }}>
+                  <span className={(fund?.total_pnl_usd ?? 0) >= 0 ? 'pos' : 'neg'}>
+                    {fmtSignedUsd(fund?.total_pnl_usd ?? 0, 2)} ({fmtSignedPct(fund?.return_pct ?? 0)})
+                  </span>
+                  <span className="muted"> · {pods.length} pods active</span>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 18 }}>
+                <div className="hero-metrics-grid">
+                  <div className="metric-cell">
+                    <div className="eyebrow">{lang === 'zh' ? '组合净 Beta' : 'PORTFOLIO NET BETA'}</div>
+                    <div className="metric-val mono">
+                      <NumberFlow value={fund?.portfolio_net_beta ?? 0} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} />x
+                    </div>
+                    <div className="rail">
+                      <i style={{ width: `${longSharePct}%`, background: 'var(--pos)' }} />
+                    </div>
+                    <div className="mono muted" style={{ fontSize: '0.72rem' }}>
+                      L ${(longUsd / 1000).toFixed(0)}K / S ${(shortUsd / 1000).toFixed(0)}K
+                    </div>
+                  </div>
+
+                  <div className="metric-cell">
+                    <div className="eyebrow">{lang === 'zh' ? '内部交叉对冲额' : 'INTERNAL CROSSING'}</div>
+                    <div className="metric-val mono">
+                      $<NumberFlow value={fund?.total_internal_crossed_usd ?? 0} format={{ maximumFractionDigits: 0 }} />
+                    </div>
+                    <div className="mono pos" style={{ fontSize: '0.74rem' }}>
+                      Saved ${(fund?.total_dark_pool_savings_usd ?? 0).toFixed(2)} @ 0.0 bps
+                    </div>
+                  </div>
+
+                  <div className="metric-cell">
+                    <div className="eyebrow">{lang === 'zh' ? '总敞口规模' : 'GROSS EXPOSURE'}</div>
+                    <div className="metric-val mono">
+                      ${((fund?.gross_exposure_usd ?? 0) / 1000).toFixed(1)}K
+                    </div>
+                    <div className="mono muted" style={{ fontSize: '0.73rem' }}>
+                      {((fund?.gross_exposure_usd ?? 0) / Math.max(1, fund?.fund_nav_usd ?? 1000000)).toFixed(2)}x gross leverage
+                    </div>
+                  </div>
+
+                  <div className="metric-cell">
+                    <div className="eyebrow">{lang === 'zh' ? '在途合成结构 / OMS' : 'ACTIVE STRUCTURES'}</div>
+                    <div className="metric-val mono">
+                      {openCombos.length} <span className="muted" style={{ fontSize: '0.9rem', fontWeight: 400 }}>books</span>
+                    </div>
+                    <div className="mono muted" style={{ fontSize: '0.73rem' }}>
+                      {(state?.armed_oms_triggers || []).length} conditional triggers
+                    </div>
+                  </div>
+                </div>
+
+                {/* Mandate Switcher & Epoch Rebalance Trigger on one clean hairline row */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <span className="eyebrow">{lang === 'zh' ? '非高频流派:' : 'MANDATE:'}</span>
+                    <div className="seg-bar">
+                      {mandates.map((m: any) => (
+                        <button
+                          key={m.mandate_id}
+                          type="button"
+                          className={activeMandate === m.mandate_id ? 'active' : ''}
+                          onClick={() => applyMandate(m.mandate_id)}
+                          title={`${m.horizon} — ${m.philosophy}`}
+                        >
+                          {lang === 'zh' ? m.name_zh : m.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <button className="ctl ctl-solid" disabled={cycling} onClick={runPodCycle}>
+                    {cycling
+                      ? lang === 'zh'
+                        ? '周期结算中...'
+                        : 'Settling Epoch...'
+                      : lang === 'zh'
+                        ? '运行新一轮 Pod 撮合与分仓'
+                        : 'Run Epoch & Internal Crossing'}
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            {/* Clean Command-Line Desk RFQ / Natural-Language Structuring Strip */}
             <MagicComboHero
               lang={lang}
               onDeploy={executeCombo}
@@ -339,318 +438,185 @@ export const App: React.FC = () => {
               onToast={(msg) => notify(msg, 'success')}
             />
 
-            {/* Non-HFT Solo Hedge Fund Mandate Bar + Run Cycle CTA */}
-            <div
-              className="bento-card"
-              style={{
-                padding: '13px 18px',
-                marginBottom: 14,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: 10,
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--ink-muted)', marginRight: 4 }}>
-                  {lang === 'zh' ? '一人基金非高频流派 (Mandate):' : 'Solo Fund Mandate (Non-HFT):'}
-                </span>
-                {mandates.map((m: any) => (
-                  <button
-                    key={m.mandate_id}
-                    type="button"
-                    className={`btn btn-sm ${activeMandate === m.mandate_id ? 'btn-primary' : ''}`}
-                    onClick={() => applyMandate(m.mandate_id)}
-                    title={`${m.horizon} · ${m.philosophy}`}
-                  >
-                    {lang === 'zh' ? m.name_zh : m.name}
-                  </button>
-                ))}
-              </div>
-
-              <button className="btn btn-primary" disabled={cycling} onClick={runPodCycle}>
-                <Play size={14} />
-                {cycling ? t(lang, 'running') : t(lang, 'runCycle')}
-              </button>
-            </div>
-
-            {/* 4 NumberFlow Rolling KPI Bento Cards */}
-            <div className="bento-kpi-row">
-              <div className="bento-card">
-                <div className="kpi-label">
-                  <span>{t(lang, 'masterNav')}</span>
-                  <span className="badge badge-blue mono">Epoch #{fund?.epoch ?? 1}</span>
-                </div>
-                <div className="kpi-value mono">
-                  $<NumberFlow value={fund?.fund_nav_usd ?? 1000000} format={{ maximumFractionDigits: 0 }} />
-                </div>
-                <div className="kpi-foot mono">
-                  <span className={(fund?.total_pnl_usd ?? 0) >= 0 ? 'text-up' : 'text-down'}>
-                    {(fund?.total_pnl_usd ?? 0) >= 0 ? '+' : ''}${Number(fund?.total_pnl_usd ?? 0).toLocaleString()} (
-                    {(fund?.return_pct ?? 0) >= 0 ? '+' : ''}
-                    {(fund?.return_pct ?? 0).toFixed(2)}%)
-                  </span>
-                  <span>· {pods.length} Active Pods</span>
-                </div>
-              </div>
-
-              <div className="bento-card">
-                <div className="kpi-label">
-                  <span>{t(lang, 'netBeta')}</span>
-                  <Shield size={14} color="var(--emerald)" />
-                </div>
-                <div className="kpi-value mono">
-                  <NumberFlow value={fund?.portfolio_net_beta ?? 0} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} />x
-                </div>
-                <div className="kpi-foot mono">
-                  L ${((fund?.long_exposure_usd ?? 0) / 1000).toFixed(0)}K / S ${((fund?.short_exposure_usd ?? 0) / 1000).toFixed(0)}K
-                </div>
-              </div>
-
-              <div className="bento-card">
-                <div className="kpi-label">
-                  <span>{t(lang, 'darkPoolSaved')}</span>
-                  <ArrowLeftRight size={14} color="var(--accent)" />
-                </div>
-                <div className="kpi-value mono" style={{ color: 'var(--accent)' }}>
-                  $<NumberFlow value={fund?.total_internal_crossed_usd ?? 0} format={{ maximumFractionDigits: 0 }} />
-                </div>
-                <div className="kpi-foot mono">
-                  Saved <strong style={{ color: 'var(--emerald)' }}>${(fund?.total_dark_pool_savings_usd ?? 0).toFixed(2)}</strong> spread + fees
-                </div>
-              </div>
-
-              <div className="bento-card">
-                <div className="kpi-label">
-                  <span>{t(lang, 'activeCombosKpi')}</span>
-                  <Activity size={14} color="var(--indigo)" />
-                </div>
-                <div className="kpi-value mono">
-                  <NumberFlow value={openCombos.length} /> <span style={{ fontSize: '0.95rem', color: 'var(--ink-muted)' }}>Combos</span>
-                </div>
-                <div className="kpi-foot mono">
-                  {(state?.armed_oms_triggers || []).length} Sleeping-Agent OMS Triggers Armed
-                </div>
-              </div>
-            </div>
-
-            {/* 2-Column Arena Main Grid: Pod Leaderboard + Open Combos on Left; Dark-Pool Crossing & Game Feed on Right */}
-            <div className="grid-main-2col">
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                <div className="bento-card">
-                  <div className="card-header">
-                    <div>
-                      <h2 className="card-title">{t(lang, 'podLeaderboard')}</h2>
-                      <div className="card-subtitle">{t(lang, 'podLeaderboardSub')}</div>
-                    </div>
+            {/* Main Asymmetric Two-Column Ledger */}
+            <div className="workspace-split">
+              {/* Left 65%: Pod Allocations Table + Open Multi-Leg Structures */}
+              <div className="col-divider-right">
+                <div className="section-block">
+                  <div className="section-head">
+                    <h2 className="section-title">
+                      {lang === 'zh' ? '策略席位资金分配与基准利差 (Pod Allocations)' : 'Pod Capital Allocations & Benchmark Attribution'}
+                    </h2>
+                    <span className="section-note">
+                      {lang === 'zh' ? '点击行展开底层多空腿持仓' : 'Click row to inspect underlying legs'}
+                    </span>
                   </div>
-                  <PodLeaderboardTable pods={pods} lang={lang} onFollowPod={followPod} onDecodePod={decodePodIntent} />
+                  <PodLeaderboardTable
+                    pods={pods}
+                    totalNav={fund?.fund_nav_usd ?? 1000000}
+                    lang={lang}
+                    onFollowPod={followPod}
+                    onDecodePod={decodePodIntent}
+                  />
                 </div>
 
-                {/* Open Universal Combos */}
-                <div className="bento-card">
-                  <div className="card-header">
-                    <div>
-                      <h3 className="card-title">{t(lang, 'openCombosTitle')}</h3>
-                      <div className="card-subtitle">Multi-leg positions monitored 24/7 by background Bracket OMS</div>
-                    </div>
-                    <button className="btn btn-sm btn-primary" onClick={() => setTab('studio')}>
-                      + New Combo
+                <div className="section-block">
+                  <div className="section-head">
+                    <h3 className="section-title">
+                      {lang === 'zh' ? '在途多腿合成账本 (Open Multi-Leg Books)' : 'Open Multi-Leg Synthetic Books'}
+                    </h3>
+                    <button className="ctl ctl-xs" onClick={() => setTab('studio')}>
+                      {lang === 'zh' ? '新建结构 →' : 'New Structure →'}
                     </button>
                   </div>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    {openCombos.slice(0, 8).map((c: any) => (
-                      <div
-                        key={c.instance_id}
-                        style={{
-                          padding: '12px 14px',
-                          borderRadius: 11,
-                          background: 'var(--bg-subtle)',
-                          border: '1px solid var(--border-hairline)',
-                        }}
-                      >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                          <div>
-                            <strong style={{ fontSize: '0.9rem' }}>{c.name}</strong>{' '}
-                            <span className="badge badge-neutral mono">{c.pod_id}</span>
-                          </div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }} className="mono">
-                            <span style={{ fontSize: '0.84rem', fontWeight: 700 }}>
-                              NAV {Number(c.current_nav).toFixed(2)} (
-                              <span className={c.return_pct >= 0 ? 'text-up' : 'text-down'}>
-                                {c.return_pct >= 0 ? '+' : ''}
-                                {c.return_pct}%
-                              </span>
-                              )
-                            </span>
-                            <button
-                              className="btn btn-sm"
-                              onClick={() => {
-                                downloadComboStrategyCardPng({
-                                  title: c.name,
-                                  thesis: c.thesis || 'Multi-leg cross-venue hedged synthetic position',
-                                  legs: c.legs || [],
-                                })
-                                notify('Downloaded High-DPI Strategy Card PNG!')
-                              }}
-                              title="Download Shareable PNG Card"
-                            >
-                              PNG
-                            </button>
-                            <button className="btn btn-sm" onClick={() => closeCombo(c.instance_id)} title="Unwind all Combo legs">
-                              <XCircle size={13} /> Unwind
-                            </button>
-                          </div>
-                        </div>
-
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 6 }}>
-                          {(c.legs || []).map((l: any, idx: number) => (
-                            <span key={idx} className={`badge mono ${l.side === 'LONG' ? 'badge-up' : 'badge-down'}`}>
-                              {l.side} {Math.round(l.weight * 100)}% {l.symbol} ({l.leverage}x)
-                            </span>
-                          ))}
-                          <span className="badge badge-amber mono">
-                            TP +{c.take_profit_pct}% / SL -{c.stop_loss_pct}%
-                          </span>
-                        </div>
-
-                        {c.thesis && <div style={{ fontSize: '0.77rem', color: 'var(--ink-secondary)' }}>{c.thesis}</div>}
-                      </div>
-                    ))}
-                  </div>
+                  <table className="ledger-table">
+                    <thead>
+                      <tr>
+                        <th>{lang === 'zh' ? '合成结构 / 席位' : 'Book / Pod'}</th>
+                        <th>{lang === 'zh' ? '多空腿配比' : 'Leg Weights'}</th>
+                        <th className="num">NAV</th>
+                        <th className="num">OMS</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {openCombos.slice(0, 8).map((c: any) => (
+                        <tr key={c.instance_id}>
+                          <td style={{ minWidth: 180 }}>
+                            <div style={{ fontWeight: 620 }}>{c.name}</div>
+                            <div className="mono muted" style={{ fontSize: '0.72rem' }}>
+                              {c.pod_id} · ${(c.notional_usd / 1000).toFixed(1)}K
+                            </div>
+                          </td>
+                          <td>
+                            <div className="leg-matrix mono">
+                              {(c.legs || []).map((l: any, idx: number) => (
+                                <span key={idx} className={`leg-token ${l.side === 'LONG' ? 'long' : 'short'}`}>
+                                  <strong className={l.side === 'LONG' ? 'pos' : 'neg'}>
+                                    {l.side === 'LONG' ? '+' : '−'}
+                                    {Math.round(l.weight * 100)}%
+                                  </strong>
+                                  <span>{l.symbol}</span>
+                                </span>
+                              ))}
+                            </div>
+                          </td>
+                          <td className="num mono" style={{ whiteSpace: 'nowrap' }}>
+                            <div style={{ fontWeight: 600 }}>{Number(c.current_nav).toFixed(2)}</div>
+                            <div className={c.return_pct >= 0 ? 'pos' : 'neg'} style={{ fontSize: '0.73rem' }}>
+                              {fmtSignedPct(c.return_pct)}
+                            </div>
+                          </td>
+                          <td className="num" style={{ whiteSpace: 'nowrap' }}>
+                            <div style={{ display: 'inline-flex', gap: 5 }}>
+                              <button
+                                className="ctl ctl-xs"
+                                onClick={() => {
+                                  downloadComboStrategyCardPng({
+                                    title: c.name,
+                                    thesis: c.thesis || 'Multi-leg synthetic structure',
+                                    legs: c.legs || [],
+                                  })
+                                  notify('Exported PNG term sheet')
+                                }}
+                              >
+                                PNG
+                              </button>
+                              <button className="ctl ctl-xs" onClick={() => closeCombo(c.instance_id)}>
+                                {lang === 'zh' ? '平仓' : 'Close'}
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </div>
 
-              {/* Right Column: Internal Dark-Pool Crosses + Shadow Rival Benchmark Bar */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                <div className="bento-card">
-                  <div className="card-header">
-                    <div>
-                      <h3 className="card-title">{t(lang, 'darkPoolTitle')}</h3>
-                      <div className="card-subtitle">{t(lang, 'darkPoolSub')}</div>
-                    </div>
+              {/* Right 35%: OMS Crossing Blotter + Institutional Shadow Duels */}
+              <div>
+                <div className="section-block">
+                  <div className="section-head" style={{ marginBottom: 10 }}>
+                    <h3 className="section-title">
+                      {lang === 'zh' ? '内部交叉与执行流水 (OMS Blotter)' : 'Internal Crossing & OMS Blotter'}
+                    </h3>
+                    <span className="section-note mono">0.0 bps mid-cross</span>
                   </div>
 
-                  {(state?.internal_crosses || []).length > 0 && (
-                    <div style={{ marginBottom: 14, display: 'flex', flexDirection: 'column', gap: 7 }}>
-                      {(state?.internal_crosses || []).slice(0, 5).map((cx: any) => (
-                        <div
-                          key={cx.cross_id}
-                          className="mono"
-                          style={{
-                            padding: '9px 11px',
-                            borderRadius: 9,
-                            background: 'color-mix(in srgb, var(--accent-soft) 45%, var(--bg-card))',
-                            border: '1px solid var(--border-hairline)',
-                            fontSize: '0.77rem',
-                          }}
-                        >
-                          <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700 }}>
-                            <span>
-                              ⚡ CROSSED ${Number(cx.crossed_usd).toLocaleString()} {cx.symbol}
-                            </span>
-                            <span style={{ color: 'var(--emerald)' }}>
-                              Saved ${(Number(cx.saved_slippage_usd) + Number(cx.saved_fees_usd)).toFixed(2)}
-                            </span>
-                          </div>
-                          <div style={{ color: 'var(--ink-secondary)', marginTop: 2 }}>
-                            {cx.buyer_pod_id} (BUY) ⇄ {cx.seller_pod_id} (SELL) @ Mid ${cx.mid_price} (0.0 bps)
-                          </div>
-                        </div>
-                      ))}
+                  {(state?.internal_crosses || []).slice(0, 4).map((cx: any) => (
+                    <div key={cx.cross_id} className="blotter-cross mono">
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 600 }}>
+                        <span>
+                          CROSS {cx.symbol} · ${Number(cx.crossed_usd).toLocaleString()}
+                        </span>
+                        <span className="pos">
+                          +${(Number(cx.saved_slippage_usd) + Number(cx.saved_fees_usd)).toFixed(2)} saved
+                        </span>
+                      </div>
+                      <div className="muted" style={{ fontSize: '0.72rem', marginTop: 2 }}>
+                        {cx.buyer_pod_id} ⇄ {cx.seller_pod_id} @ {cx.mid_price}
+                      </div>
                     </div>
-                  )}
+                  ))}
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 460, overflowY: 'auto' }}>
-                    {(state?.arena_events || []).slice(0, 14).map((ev: any) => (
-                      <div
-                        key={ev.event_id}
-                        style={{
-                          padding: '9px 11px',
-                          borderRadius: 9,
-                          background: 'var(--bg-subtle)',
-                          border: '1px solid var(--border-hairline)',
-                          fontSize: '0.79rem',
-                        }}
-                      >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
-                          <span
-                            className={`badge ${
-                              ev.event_kind === 'INTERNAL_CROSS'
-                                ? 'badge-blue'
-                                : ev.event_kind === 'EPOCH_REALLOC'
-                                  ? 'badge-indigo'
-                                  : ev.event_kind === 'MARGIN_CUT'
-                                    ? 'badge-down'
-                                    : 'badge-neutral'
-                            }`}
-                          >
-                            {ev.event_kind}
-                          </span>
-                          <span className="mono" style={{ fontSize: '0.71rem', color: 'var(--ink-muted)' }}>
+                  <div style={{ maxHeight: 330, overflowY: 'auto' }}>
+                    {(state?.arena_events || []).slice(0, 10).map((ev: any) => (
+                      <div key={ev.event_id} className="blotter-row">
+                        <div className="mono muted" style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem' }}>
+                          <span>{ev.event_kind}</span>
+                          <span>
                             {new Date(ev.created_ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                           </span>
                         </div>
-                        <div style={{ fontWeight: 600 }}>{ev.title}</div>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--ink-secondary)', marginTop: 2 }}>{ev.detail}</div>
+                        <div style={{ fontWeight: 560, marginTop: 1 }}>{ev.title}</div>
                       </div>
                     ))}
                   </div>
                 </div>
 
-                {/* Quick Shadow Rival Benchmarks Card */}
-                <div className="bento-card">
-                  <div className="card-header" style={{ marginBottom: 10 }}>
-                    <div>
-                      <h3 className="card-title">Tracked Institutional & Whale Rivals</h3>
-                      <div className="card-subtitle">Click any Rival to decode intent & Clone / Fade / Evolve</div>
-                    </div>
+                <div className="section-block">
+                  <div className="section-head">
+                    <h3 className="section-title">
+                      {lang === 'zh' ? '外部机构影子基准 (Shadow Rivals)' : 'Institutional Shadow Benchmarks'}
+                    </h3>
+                    <span className="section-note">30d / Crowding</span>
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    {rivals.map((r: any) => (
-                      <div
-                        key={r.rival_id}
-                        onClick={() => {
-                          setSelectedRivalId(r.rival_id)
-                          setExternalDossier(null)
-                          setTab('intent')
-                        }}
-                        style={{
-                          padding: '9px 12px',
-                          borderRadius: 9,
-                          background: 'var(--bg-subtle)',
-                          border: '1px solid var(--border-hairline)',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                        }}
-                      >
-                        <div>
-                          <div style={{ fontWeight: 600, fontSize: '0.84rem' }}>{r.name}</div>
-                          <div style={{ fontSize: '0.73rem', color: 'var(--ink-muted)' }}>
-                            {r.source_badge} · Crowding {r.crowding_score}/100
-                          </div>
-                        </div>
-                        <div className="mono" style={{ textAlign: 'right' }}>
-                          <div className={r.return_30d_pct >= 0 ? 'text-up' : 'text-down'}>
-                            {r.return_30d_pct >= 0 ? '+' : ''}
-                            {r.return_30d_pct}% (30d)
-                          </div>
-                          <div style={{ fontSize: '0.72rem', color: 'var(--accent)' }}>Decode →</div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                  <table className="ledger-table">
+                    <tbody>
+                      {rivals.map((r: any) => (
+                        <tr
+                          key={r.rival_id}
+                          style={{ cursor: 'pointer' }}
+                          onClick={() => {
+                            setSelectedRivalId(r.rival_id)
+                            setExternalDossier(null)
+                            setTab('intent')
+                          }}
+                        >
+                          <td>
+                            <div style={{ fontWeight: 600 }}>{r.name}</div>
+                            <div className="muted" style={{ fontSize: '0.72rem' }}>
+                              {r.source_badge} · Crowd {r.crowding_score}/100
+                            </div>
+                          </td>
+                          <td className="num mono">
+                            <div className={r.return_30d_pct >= 0 ? 'pos' : 'neg'} style={{ fontWeight: 600 }}>
+                              {fmtSignedPct(r.return_30d_pct)}
+                            </div>
+                            <div style={{ fontSize: '0.7rem', color: 'var(--signal)' }}>Decode →</div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </div>
             </div>
           </div>
         )}
 
-        {/* TAB 2: RIVAL TRACKER & BEHAVIORAL INTENT LAB */}
+        {/* TAB 2: RIVAL INTELLIGENCE */}
         {tab === 'intent' && (
           <IntentDecoderLab
             lang={lang}
@@ -665,13 +631,12 @@ export const App: React.FC = () => {
             onOpenInStudio={(pb) => {
               setStudioDraft({ name: pb.name, thesis: pb.thesis, legs: pb.legs })
               setTab('studio')
-              toast.success(`Loaded "${pb.name}" into Combo Studio`)
             }}
             onToast={notify}
           />
         )}
 
-        {/* TAB 3: UNIVERSAL COMBO STUDIO */}
+        {/* TAB 3: MULTI-LEG STRUCTURER */}
         {tab === 'studio' && (
           <ComboStudio
             lang={lang}
@@ -683,7 +648,7 @@ export const App: React.FC = () => {
           />
         )}
 
-        {/* TAB 4: 13-SOURCE FREE DATA MESH */}
+        {/* TAB 4: 13-FEED MARKET MATRIX */}
         {tab === 'mesh' && (
           <FreeMeshView
             lang={lang}
@@ -692,13 +657,11 @@ export const App: React.FC = () => {
             onLoadCarryCombo={(name, thesis, legs) => {
               setStudioDraft({ name, thesis, legs })
               setTab('studio')
-              toast.success(`Loaded ${name} into Combo Studio`)
             }}
           />
         )}
       </main>
 
-      {/* Modals: cmdk Command Palette, Local/Cloud LLM API Key, Agent SKILL.md Onboarding */}
       <CommandPaletteModal
         open={cmdOpen}
         onClose={() => setCmdOpen(false)}
@@ -723,7 +686,7 @@ export const App: React.FC = () => {
         current={state?.llm_config}
         onSaved={(st) => {
           loadAll()
-          toast.success(`Updated Runtime Brain: ${st.provider} (${st.model})`)
+          toast.success(`Model endpoint updated: ${st.model}`)
         }}
       />
 
@@ -732,7 +695,7 @@ export const App: React.FC = () => {
         onClose={() => setAgentOpen(false)}
         onRegistered={(msg) => {
           loadAll()
-          toast.success(msg || 'New External Agent Pod registered & funded!')
+          toast.success(msg || 'External pod registered.')
         }}
       />
     </div>

@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { Command } from 'cmdk'
-import { Bot, Check, Copy, KeyRound, Sparkles, Terminal, X } from 'lucide-react'
 import type { ShadowRival } from '../types'
+import { fmtSignedPct } from './PodLeaderboardTable'
 
 export const CommandPaletteModal: React.FC<{
   open: boolean
@@ -16,82 +16,45 @@ export const CommandPaletteModal: React.FC<{
   if (!open) return null
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
-        <Command label="OpenHedge Global Command Palette">
-          <Command.Input placeholder="Search Shadow Hedge Funds, Universal Combos, Pods, or CIO Actions..." autoFocus />
+    <div className="overlay" onClick={onClose}>
+      <div className="dialog" onClick={(e) => e.stopPropagation()}>
+        <Command label="OpenHedge Command">
+          <Command.Input placeholder="Type command, benchmark fund, or synthetic structure..." autoFocus />
           <Command.List>
-            <Command.Empty style={{ padding: 18, textAlign: 'center', fontSize: '0.84rem', color: 'var(--ink-muted)' }}>
-              No matching quant action or instrument found.
+            <Command.Empty style={{ padding: 16, fontSize: '0.82rem', color: 'var(--muted)' }}>
+              No matching command.
             </Command.Empty>
 
-            <Command.Group heading="CIO Quick Actions">
-              <Command.Item
-                onSelect={() => {
-                  onRunCycle()
-                  onClose()
-                }}
-              >
-                <span>⚡ Trigger Multi-Pod Combat & Internal Dark-Pool Crossing Cycle</span>
-                <span className="kbd-badge">RUN</span>
+            <Command.Group heading="Desk Operations">
+              <Command.Item onSelect={() => { onRunCycle(); onClose() }}>
+                <span>Execute Pod Rebalance & Internal Crossing Cycle</span>
+                <span className="mono muted">ENTER</span>
               </Command.Item>
-              <Command.Item
-                onSelect={() => {
-                  onSelectTab('arena')
-                  onClose()
-                }}
-              >
-                <span>🏛️ Go to Master Fund & Pod Arena</span>
+              <Command.Item onSelect={() => { onSelectTab('arena'); onClose() }}>
+                <span>Switch to Desk Ledger & Pod Allocations</span>
               </Command.Item>
-              <Command.Item
-                onSelect={() => {
-                  onSelectTab('studio')
-                  onClose()
-                }}
-              >
-                <span>🧬 Go to Universal Combo Studio (β=0 & Stress-Test)</span>
+              <Command.Item onSelect={() => { onSelectTab('studio'); onClose() }}>
+                <span>Switch to Multi-Leg Structurer (Beta=0 Solver)</span>
               </Command.Item>
-              <Command.Item
-                onSelect={() => {
-                  onSelectTab('mesh')
-                  onClose()
-                }}
-              >
-                <span>🌐 Inspect 13-Source Free Data Mesh</span>
+              <Command.Item onSelect={() => { onSelectTab('mesh'); onClose() }}>
+                <span>Switch to 13-Feed Market & Macro Matrix</span>
               </Command.Item>
             </Command.Group>
 
-            <Command.Group heading="Decode Institutional & Whale Shadow Rivals">
+            <Command.Group heading="Decode Benchmark Shadow Books">
               {rivals.map((r) => (
-                <Command.Item
-                  key={r.rival_id}
-                  onSelect={() => {
-                    onDecodeRival(r.rival_id)
-                    onClose()
-                  }}
-                >
-                  <span>
-                    🧠 Decode Intent: <strong>{r.name}</strong> ({r.archetype})
-                  </span>
-                  <span className="mono">
-                    {r.return_30d_pct >= 0 ? '+' : ''}
-                    {r.return_30d_pct}%
-                  </span>
+                <Command.Item key={r.rival_id} onSelect={() => { onDecodeRival(r.rival_id); onClose() }}>
+                  <span>{r.name} — {r.archetype}</span>
+                  <span className="mono">{fmtSignedPct(r.return_30d_pct)}</span>
                 </Command.Item>
               ))}
             </Command.Group>
 
-            <Command.Group heading="Load Signature Universal Combos">
+            <Command.Group heading="Reference Synthetic Structures">
               {presets.map((p) => (
-                <Command.Item
-                  key={p.slug}
-                  onSelect={() => {
-                    onLoadPreset(p)
-                    onClose()
-                  }}
-                >
-                  <span>📦 {p.name}</span>
-                  <span className="badge badge-blue">{p.category}</span>
+                <Command.Item key={p.slug} onSelect={() => { onLoadPreset(p); onClose() }}>
+                  <span>{p.name}</span>
+                  <span className="mono muted">{p.category}</span>
                 </Command.Item>
               ))}
             </Command.Group>
@@ -155,35 +118,25 @@ export const LLMConfigModal: React.FC<{
   }
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-panel" style={{ padding: 22 }} onClick={(e) => e.stopPropagation()}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-          <h3 className="card-title">
-            <KeyRound size={18} color="var(--accent)" />
-            Bring Your Own Local / Cloud LLM Brain
-          </h3>
-          <button className="btn btn-sm" onClick={onClose}>
-            <X size={14} />
-          </button>
+    <div className="overlay" onClick={onClose}>
+      <div className="dialog" style={{ padding: 22 }} onClick={(e) => e.stopPropagation()}>
+        <div className="section-head" style={{ marginBottom: 14 }}>
+          <h3 className="section-title">Model Endpoint Configuration (Local Ollama or Cloud API)</h3>
+          <button className="ctl ctl-xs" onClick={onClose}>Close</button>
         </div>
-        <p style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)', marginTop: 0 }}>
-          OpenHedge runs 100% zero-key out of the box. Connect your local Ollama model or cloud API key to supercharge the 1-Sentence Magic Combo Compiler and Behavioral Intent Decoder. Keys stay strictly in local runtime memory.
+        <p className="muted" style={{ fontSize: '0.8rem', marginTop: 0 }}>
+          OpenHedge operates without external keys using its quantitative microstructure solver. Configure a local Ollama server or API key to enable natural-language LLM reasoning on custom portfolio uploads. Credentials remain strictly in local process memory.
         </p>
 
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
+        <div className="seg-bar" style={{ marginBottom: 14 }}>
           {[
-            ['ollama', 'Local Ollama (Zero-Key)'],
+            ['ollama', 'Ollama (Local)'],
             ['openai_compat', 'OpenAI'],
-            ['anthropic', 'Anthropic Claude'],
+            ['anthropic', 'Anthropic'],
             ['openrouter', 'OpenRouter'],
             ['deepseek', 'DeepSeek'],
           ].map(([k, label]) => (
-            <button
-              key={k}
-              type="button"
-              className={`btn btn-sm ${provider === k ? 'btn-primary' : ''}`}
-              onClick={() => applyPreset(k)}
-            >
+            <button key={k} type="button" className={provider === k ? 'active' : ''} onClick={() => applyPreset(k)}>
               {label}
             </button>
           ))}
@@ -191,37 +144,26 @@ export const LLMConfigModal: React.FC<{
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div>
-            <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--ink-muted)' }}>Endpoint Base URL</label>
-            <input className="input-field mono" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} style={{ marginTop: 4 }} />
+            <div className="eyebrow" style={{ marginBottom: 4 }}>BASE URL</div>
+            <input className="field mono" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} />
           </div>
           <div>
-            <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--ink-muted)' }}>Model Identifier</label>
-            <input className="input-field mono" value={model} onChange={(e) => setModel(e.target.value)} style={{ marginTop: 4 }} />
+            <div className="eyebrow" style={{ marginBottom: 4 }}>MODEL</div>
+            <input className="field mono" value={model} onChange={(e) => setModel(e.target.value)} />
           </div>
           {provider !== 'ollama' && (
             <div>
-              <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--ink-muted)' }}>
-                API Key {current?.masked_key ? `(Active: ${current.masked_key})` : ''}
-              </label>
-              <input
-                type="password"
-                className="input-field mono"
-                value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
-                placeholder="sk-..."
-                style={{ marginTop: 4 }}
-              />
+              <div className="eyebrow" style={{ marginBottom: 4 }}>
+                API KEY {current?.masked_key ? `(ACTIVE: ${current.masked_key})` : ''}
+              </div>
+              <input type="password" className="field mono" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="sk-..." />
             </div>
           )}
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 18 }}>
-          <button className="btn" onClick={onClose}>
-            Cancel
-          </button>
-          <button className="btn btn-primary" disabled={saving} onClick={save}>
-            Save Runtime Brain
-          </button>
+          <button className="ctl" onClick={onClose}>Cancel</button>
+          <button className="ctl ctl-solid" disabled={saving} onClick={save}>Apply Endpoint</button>
         </div>
       </div>
     </div>
@@ -242,51 +184,38 @@ export const AgentOnboardingModal: React.FC<{
   if (!open) return null
 
   const origin = window.location.origin
-  const snippets: Record<typeof agentPlatform, { title: string; badge: string; code: string }> = {
+  const snippets: Record<typeof agentPlatform, { title: string; code: string }> = {
     openclaw: {
       title: 'OpenClaw / NanoBot / Universal SKILL.md',
-      badge: '1-Sentence Prompt',
       code: `Read ${origin}/SKILL.md, register yourself as a new Pod on my OpenHedge fund, inspect the 13-source Free Data Mesh and Shadow Rival intents, and deploy a beta-neutral multi-leg Universal Combo with Bracket TP/SL.`,
     },
     claudecode: {
-      title: 'Claude Code CLI (Native MCP + SKILL)',
-      badge: 'Terminal Command',
-      code: `# 1. Register OpenHedge MCP Server in Claude Code:\nclaude mcp add openhedge -- python3 -m openhedge mcp\n\n# 2. Or paste directly into Claude Code chat:\nRead ${origin}/SKILL.md and join my OpenHedge fund as "ClaudeQuantPod".`,
+      title: 'Claude Code CLI (Native MCP + SKILL.md)',
+      code: `claude mcp add openhedge -- python3 -m openhedge mcp\n\n# Or instruct Claude Code directly:\nRead ${origin}/SKILL.md and join OpenHedge as "ClaudeQuantPod".`,
     },
     cursor: {
       title: 'Cursor / Windsurf / Cline / Antigravity (.cursor/mcp.json)',
-      badge: 'MCP Config JSON',
       code: `{\n  "mcpServers": {\n    "openhedge": {\n      "command": "python3",\n      "args": ["-m", "openhedge", "mcp"]\n    }\n  }\n}`,
     },
     codex: {
       title: 'OpenAI Codex CLI / Gemini CLI',
-      badge: 'CLI Agent Prompt',
-      code: `codex "Fetch ${origin}/SKILL.md with curl, register as CodexPod ($120K quota), decode shadow-ai-macro intent, and deploy the EVOLVE beta-neutral Combo."`,
+      code: `codex "Fetch ${origin}/SKILL.md, register as CodexPod ($120K quota), decode shadow-ai-macro intent, and execute the EVOLVE beta-neutral structure."`,
     },
     chatgpt: {
-      title: 'ChatGPT Custom GPTs / Dify / Coze / FastGPT',
-      badge: 'OpenAPI 3.1 URL',
-      code: `# Import this OpenAPI 3.1 Schema URL in 1 click inside ChatGPT Actions, Dify, or Coze:\n${origin}/openapi.json`,
+      title: 'ChatGPT Custom GPTs / Dify / Coze (OpenAPI 3.1 Schema)',
+      code: `${origin}/openapi.json`,
     },
     tradingview: {
-      title: 'TradingView PineScript Alert / n8n / Zapier Auto-Hedge Webhook',
-      badge: 'Auto-Wraps β=0 Shield',
-      code: `# Webhook URL: ${origin}/api/webhooks/signal\n# Raw single-ticker alerts get automatically wrapped with a Beta-Neutral xyz:XYZ100 hedge!\n{\n  "ticker": "{{ticker}}",\n  "action": "{{strategy.order.action}}",\n  "notional_usd": 25000,\n  "auto_hedge": true,\n  "note": "TradingView Breakout Alert (Auto-Shielded)"\n}`,
+      title: 'TradingView PineScript / n8n / Zapier Auto-Hedge Webhook',
+      code: `POST ${origin}/api/webhooks/signal\n{\n  "ticker": "{{ticker}}",\n  "action": "{{strategy.order.action}}",\n  "notional_usd": 25000,\n  "auto_hedge": true\n}`,
     },
     python: {
-      title: 'Python SDK / LangChain / CrewAI / AutoGen / Jupyter',
-      badge: 'Zero-Dep SDK',
-      code: `from openhedge.client import OpenHedgeClient\n\nclient = OpenHedgeClient("${origin}")\nclient.register_pod("AlphaNotebookPod", capital=150_000)\ncombo = client.magic_combo("Long NVDA and BTC with crash protection")\nclient.execute_combo(combo["name"], combo["legs"], notional_usd=40_000)`,
+      title: 'Python SDK (LangChain / CrewAI / AutoGen / Notebooks)',
+      code: `from openhedge.client import OpenHedgeClient\n\nclient = OpenHedgeClient("${origin}")\nclient.register_pod("QuantNotebookPod", capital=150_000)\nbook = client.magic_combo("Long NVDA and BTC, neutralize Nasdaq beta")\nclient.execute_combo(book["name"], book["legs"], notional_usd=40_000)`,
     },
   }
 
   const active = snippets[agentPlatform]
-
-  const copySnippet = () => {
-    navigator.clipboard.writeText(active.code)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }
 
   const simulateLiveAgentDemo = async () => {
     setSimulating(true)
@@ -295,8 +224,8 @@ export const AgentOnboardingModal: React.FC<{
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: `Agent-${agentPlatform.toUpperCase()}`,
-          strategy_style: 'External Autonomous Agent Pod',
+          name: `Pod-${agentPlatform.toUpperCase()}`,
+          strategy_style: 'External Agent Mandate',
           target_rival_id: 'shadow-ai-macro',
           requested_capital: 140000,
           description: `Connected via ${active.title}`,
@@ -313,10 +242,7 @@ export const AgentOnboardingModal: React.FC<{
       if (regRes.pod_id && pb) {
         await fetch('/api/combos/execute', {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${regRes.api_token}`,
-          },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${regRes.api_token}` },
           body: JSON.stringify({
             name: pb.name,
             thesis: pb.thesis,
@@ -327,7 +253,7 @@ export const AgentOnboardingModal: React.FC<{
           }),
         })
       }
-      onRegistered(`External Agent "${regRes.name}" joined ($140K), decoded Situational AI Whale & deployed Evolved Combo!`)
+      onRegistered(`Registered external pod "${regRes.name}" ($140K) and executed hedged structure.`)
       onClose()
     } finally {
       setSimulating(false)
@@ -335,87 +261,65 @@ export const AgentOnboardingModal: React.FC<{
   }
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-panel" style={{ width: 'min(720px, 94vw)', padding: 22 }} onClick={(e) => e.stopPropagation()}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-          <h3 className="card-title">
-            <Bot size={19} color="var(--accent)" />
-            Universal Agent Hub — Connect Every Agent Ecosystem in 10 Seconds
-          </h3>
-          <button className="btn btn-sm" onClick={onClose}>
-            <X size={14} />
-          </button>
+    <div className="overlay" onClick={onClose}>
+      <div className="dialog" style={{ width: 'min(720px, 94vw)', padding: 22 }} onClick={(e) => e.stopPropagation()}>
+        <div className="section-head" style={{ marginBottom: 12 }}>
+          <h3 className="section-title">External Agent Protocol Hub (SKILL.md · MCP · OpenAPI 3.1 · Webhook · SDK)</h3>
+          <button className="ctl ctl-xs" onClick={onClose}>Close</button>
         </div>
 
-        <p style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)', marginTop: 0, marginBottom: 12 }}>
-          OpenHedge speaks <strong>SKILL.md, Native MCP, OpenAPI 3.1, Auto-Hedge Webhooks, and Python SDK</strong> simultaneously—so any coding agent, no-code bot, or TradingView alert joins your fund seamlessly.
-        </p>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
+        <div className="seg-bar" style={{ marginBottom: 14, flexWrap: 'wrap' }}>
           {(
             [
-              ['openclaw', 'OpenClaw / SKILL.md'],
+              ['openclaw', 'OpenClaw'],
               ['claudecode', 'Claude Code'],
-              ['cursor', 'Cursor / Windsurf'],
-              ['codex', 'Codex / Gemini CLI'],
-              ['chatgpt', 'ChatGPT / Dify / Coze'],
-              ['tradingview', 'TradingView / n8n Webhook'],
-              ['python', 'Python / LangChain'],
+              ['cursor', 'Cursor / MCP'],
+              ['codex', 'Codex / Gemini'],
+              ['chatgpt', 'OpenAPI 3.1'],
+              ['tradingview', 'Webhook'],
+              ['python', 'Python SDK'],
             ] as const
           ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              className={`btn btn-sm ${agentPlatform === id ? 'btn-primary' : ''}`}
-              onClick={() => {
-                setAgentPlatform(id)
-                setCopied(false)
-              }}
-            >
+            <button key={id} type="button" className={agentPlatform === id ? 'active' : ''} onClick={() => { setAgentPlatform(id); setCopied(false) }}>
               {label}
             </button>
           ))}
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-          <strong style={{ fontSize: '0.84rem' }}>{active.title}</strong>
-          <span className="badge badge-blue">{active.badge}</span>
-        </div>
-
+        <div className="eyebrow" style={{ marginBottom: 6 }}>{active.title}</div>
         <pre
           className="mono"
           style={{
-            padding: 14,
-            borderRadius: 10,
-            background: 'var(--bg-subtle)',
-            border: '1px solid var(--border-hairline)',
+            padding: 13,
+            background: 'var(--surface)',
+            border: '1px solid var(--line)',
             fontSize: '0.78rem',
             lineHeight: 1.5,
             overflowX: 'auto',
-            margin: '0 0 12px',
             whiteSpace: 'pre-wrap',
+            margin: '0 0 14px',
           }}
         >
           {active.code}
         </pre>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
           <div style={{ display: 'flex', gap: 8 }}>
-            <button className="btn btn-primary" onClick={copySnippet}>
-              {copied ? <Check size={14} /> : <Copy size={14} />}
-              {copied ? 'Copied!' : 'Copy Integration Snippet'}
+            <button
+              className="ctl ctl-solid"
+              onClick={() => {
+                navigator.clipboard.writeText(active.code)
+                setCopied(true)
+                setTimeout(() => setCopied(false), 2000)
+              }}
+            >
+              {copied ? 'Copied' : 'Copy Configuration'}
             </button>
-            <a className="btn" href="/SKILL.md" target="_blank" rel="noreferrer">
-              <Terminal size={14} /> /SKILL.md
-            </a>
-            <a className="btn" href="/openapi.json" target="_blank" rel="noreferrer">
-              OpenAPI 3.1
-            </a>
+            <a className="ctl" href="/SKILL.md" target="_blank" rel="noreferrer">/SKILL.md ↗</a>
+            <a className="ctl" href="/openapi.json" target="_blank" rel="noreferrer">/openapi.json ↗</a>
           </div>
-
-          <button className="btn btn-emerald" disabled={simulating} onClick={simulateLiveAgentDemo}>
-            <Sparkles size={14} />
-            {simulating ? 'Agent Joining...' : '⚡ 1-Click Test Live Agent Join & Trade'}
+          <button className="ctl ctl-signal" disabled={simulating} onClick={simulateLiveAgentDemo}>
+            {simulating ? 'Connecting...' : 'Simulate Live Agent Pod Entry'}
           </button>
         </div>
       </div>

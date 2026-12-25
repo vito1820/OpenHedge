@@ -7,119 +7,135 @@ import {
   type SortingState,
   useReactTable,
 } from '@tanstack/react-table'
-import { ArrowUpDown, ChevronDown, ChevronRight, Copy, Flame, Radar } from 'lucide-react'
 import type { Lang, PodItem } from '../types'
 
 const colHelper = createColumnHelper<PodItem>()
 
+export function fmtSignedPct(v: number, digits = 2): string {
+  const abs = Math.abs(v).toFixed(digits)
+  return v > 0 ? `+${abs}%` : v < 0 ? `−${abs}%` : `0.00%`
+}
+
+export function fmtSignedUsd(v: number, digits = 0): string {
+  const abs = Math.abs(v).toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits })
+  return v > 0 ? `+$${abs}` : v < 0 ? `−$${abs}` : `$0`
+}
+
 export const PodLeaderboardTable: React.FC<{
   pods: PodItem[]
+  totalNav: number
   lang: Lang
   onFollowPod: (leaderPodId: string, mode: 'COPY' | 'FADE') => void
   onDecodePod: (podId: string) => void
-}> = ({ pods, lang, onFollowPod, onDecodePod }) => {
-  const [sorting, setSorting] = useState<SortingState>([{ id: 'return_pct', desc: true }])
+}> = ({ pods, totalNav, lang, onFollowPod, onDecodePod }) => {
+  const [sorting, setSorting] = useState<SortingState>([{ id: 'equity_usd', desc: true }])
   const [expandedPod, setExpandedPod] = useState<string | null>(null)
 
   const columns = useMemo(
     () => [
       colHelper.accessor('name', {
-        header: lang === 'zh' ? '自营 Pod / 策略流派' : 'Pod / Strategy Mandate',
+        header: lang === 'zh' ? '策略席位 (Pod)' : 'Pod / Mandate',
         cell: (info) => {
           const p = info.row.original
           const isOpen = expandedPod === p.pod_id
           return (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <button
-                className="btn btn-sm"
-                style={{ padding: '3px 5px', border: 0, background: 'transparent' }}
-                onClick={() => setExpandedPod(isOpen ? null : p.pod_id)}
-                title="Inspect open leg positions"
-              >
-                {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-              </button>
-              <div>
-                <div style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
-                  {p.name}
-                  {p.source_kind === 'external_agent' && <span className="badge badge-indigo">External Agent</span>}
-                  {p.source_kind === 'human_cio' && <span className="badge badge-blue">CIO</span>}
-                </div>
-                <div style={{ fontSize: '0.76rem', color: 'var(--ink-muted)' }}>{p.strategy_style}</div>
+            <div
+              style={{ cursor: 'pointer' }}
+              onClick={() => setExpandedPod(isOpen ? null : p.pod_id)}
+            >
+              <div style={{ fontWeight: 620, display: 'flex', alignItems: 'center', gap: 7 }}>
+                <span className="mono muted" style={{ fontSize: '0.72rem' }}>
+                  {isOpen ? '▾' : '▸'}
+                </span>
+                <span>{p.name}</span>
+                {p.source_kind === 'external_agent' && (
+                  <span className="mono" style={{ fontSize: '0.68rem', color: 'var(--signal)' }}>
+                    [EXT]
+                  </span>
+                )}
+              </div>
+              <div className="muted" style={{ fontSize: '0.74rem', paddingLeft: 15 }}>
+                {p.strategy_style}
               </div>
             </div>
           )
         },
       }),
       colHelper.accessor('equity_usd', {
-        header: lang === 'zh' ? '净值 / 分配额度' : 'Pod Equity / Quota',
+        meta: { isNum: true },
+        header: lang === 'zh' ? '席位净值 / 权重' : 'Capital / Share',
         cell: (info) => {
           const p = info.row.original
+          const share = totalNav > 0 ? Math.min(100, (p.equity_usd / totalNav) * 100) : 0
           return (
-            <div className="mono">
-              <div style={{ fontWeight: 700 }}>${p.equity_usd.toLocaleString(undefined, { maximumFractionDigits: 0 })}</div>
-              <div style={{ fontSize: '0.74rem', color: 'var(--ink-muted)' }}>
-                Quota ${p.allocated_capital.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+            <div className="mono" style={{ minWidth: 108 }}>
+              <div style={{ fontWeight: 600 }}>${p.equity_usd.toLocaleString(undefined, { maximumFractionDigits: 0 })}</div>
+              <div className="rail" style={{ marginTop: 4, marginBottom: 2 }}>
+                <i style={{ width: `${share}%` }} />
+              </div>
+              <div className="muted" style={{ fontSize: '0.69rem' }}>
+                {share.toFixed(1)}% of fund
               </div>
             </div>
           )
         },
       }),
       colHelper.accessor('return_pct', {
-        header: lang === 'zh' ? '净值收益率' : 'Return %',
+        meta: { isNum: true },
+        header: lang === 'zh' ? '净值收益' : 'Return',
         cell: (info) => {
           const v = info.getValue()
-          return (
-            <span className={`mono ${v >= 0 ? 'text-up' : 'text-down'}`}>
-              {v >= 0 ? '+' : ''}
-              {v.toFixed(2)}%
-            </span>
-          )
+          return <span className={`mono ${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}`}>{fmtSignedPct(v)}</span>
         },
       }),
       colHelper.accessor('alpha_vs_rival_pct', {
-        header: lang === 'zh' ? 'vs 假想敌超额 Alpha' : 'Alpha vs Rival',
+        meta: { isNum: true },
+        header: lang === 'zh' ? '相对基准利差' : 'Spread vs Benchmark',
         cell: (info) => {
           const p = info.row.original
           const v = p.alpha_vs_rival_pct
           return (
-            <div>
-              <span className={`badge mono ${v >= 0 ? 'badge-up' : 'badge-down'}`}>
-                {v >= 0 ? 'BEAT +' : ''}
-                {v.toFixed(2)}%
-              </span>
-              <div style={{ fontSize: '0.73rem', color: 'var(--ink-muted)', marginTop: 3 }}>vs {p.target_rival_name}</div>
+            <div style={{ textAlign: 'right' }}>
+              <div className={`mono ${v >= 0 ? 'pos' : 'neg'}`} style={{ fontWeight: 600 }}>
+                {fmtSignedPct(v)}
+              </div>
+              <div className="muted" style={{ fontSize: '0.71rem' }}>
+                {p.target_rival_name}
+              </div>
             </div>
           )
         },
       }),
       colHelper.accessor('internal_saved_usd', {
-        header: lang === 'zh' ? '暗池省滑点' : 'Dark-Pool Saved',
+        meta: { isNum: true },
+        header: lang === 'zh' ? '内部撮合节余' : 'Cross Saved',
         cell: (info) => (
-          <span className="mono" style={{ color: 'var(--accent)', fontWeight: 600 }}>
-            +${info.getValue().toFixed(2)}
+          <span className="mono" style={{ color: info.getValue() > 0 ? 'var(--signal)' : 'var(--muted)' }}>
+            ${info.getValue().toFixed(2)}
           </span>
         ),
       }),
       colHelper.display({
         id: 'actions',
-        header: lang === 'zh' ? '博弈操作' : 'Pod Actions',
+        meta: { isNum: true },
+        header: lang === 'zh' ? '指令' : 'Execution',
         cell: (info) => {
           const p = info.row.original
           return (
-            <div style={{ display: 'flex', gap: 6 }}>
+            <div style={{ display: 'inline-flex', gap: 5, justifyContent: 'flex-end' }}>
               {p.pod_id !== 'pod-cio-manual' && (
                 <>
-                  <button className="btn btn-sm" onClick={() => onFollowPod(p.pod_id, 'COPY')} title="Auto-copy future Combos">
-                    <Copy size={12} /> {lang === 'zh' ? '跟单' : 'Copy'}
+                  <button className="ctl ctl-xs" onClick={() => onFollowPod(p.pod_id, 'COPY')}>
+                    {lang === 'zh' ? '跟单' : 'Mirror'}
                   </button>
-                  <button className="btn btn-sm btn-rose" onClick={() => onFollowPod(p.pod_id, 'FADE')} title="Auto-invert future Combos">
-                    <Flame size={12} /> {lang === 'zh' ? '反买' : 'Fade'}
+                  <button className="ctl ctl-xs ctl-neg" onClick={() => onFollowPod(p.pod_id, 'FADE')}>
+                    {lang === 'zh' ? '反向' : 'Invert'}
                   </button>
                 </>
               )}
               {p.positions.length > 0 && (
-                <button className="btn btn-sm" onClick={() => onDecodePod(p.pod_id)} title="Decode Pod live positions">
-                  <Radar size={12} /> {lang === 'zh' ? '解码' : 'Intent'}
+                <button className="ctl ctl-xs" onClick={() => onDecodePod(p.pod_id)}>
+                  {lang === 'zh' ? '透视' : 'Inspect'}
                 </button>
               )}
             </div>
@@ -127,7 +143,7 @@ export const PodLeaderboardTable: React.FC<{
         },
       }),
     ],
-    [lang, expandedPod, onFollowPod, onDecodePod]
+    [lang, expandedPod, totalNav, onFollowPod, onDecodePod]
   )
 
   const table = useReactTable({
@@ -140,72 +156,67 @@ export const PodLeaderboardTable: React.FC<{
   })
 
   return (
-    <div className="data-table-wrap">
-      <table className="data-table">
-        <thead>
-          {table.getHeaderGroups().map((hg) => (
-            <tr key={hg.id}>
-              {hg.headers.map((header) => (
-                <th key={header.id} onClick={header.column.getToggleSortingHandler()}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                    {flexRender(header.column.columnDef.header, header.getContext())}
-                    {header.column.getCanSort() && <ArrowUpDown size={11} />}
-                  </span>
+    <table className="ledger-table">
+      <thead>
+        {table.getHeaderGroups().map((hg) => (
+          <tr key={hg.id}>
+            {hg.headers.map((header) => {
+              const isNum = (header.column.columnDef.meta as any)?.isNum
+              return (
+                <th key={header.id} className={isNum ? 'num' : ''} onClick={header.column.getToggleSortingHandler()}>
+                  {flexRender(header.column.columnDef.header, header.getContext())}
+                  {header.column.getIsSorted() === 'asc' ? ' ↑' : header.column.getIsSorted() === 'desc' ? ' ↓' : ''}
                 </th>
-              ))}
-            </tr>
-          ))}
-        </thead>
-        <tbody>
-          {table.getRowModel().rows.map((row) => {
-            const p = row.original
-            const isOpen = expandedPod === p.pod_id
-            return (
-              <React.Fragment key={row.id}>
-                <tr>
-                  {row.getVisibleCells().map((cell) => (
-                    <td key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</td>
-                  ))}
-                </tr>
-                {isOpen && (
-                  <tr>
-                    <td colSpan={columns.length} style={{ background: 'var(--bg-subtle)', padding: '12px 18px' }}>
-                      <div style={{ fontSize: '0.79rem', color: 'var(--ink-secondary)', marginBottom: 8 }}>{p.description}</div>
-                      {p.positions.length === 0 ? (
-                        <div style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}>No open leg inventory.</div>
-                      ) : (
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                          {p.positions.map((pos, idx) => (
-                            <div
-                              key={`${pos.symbol}-${idx}`}
-                              className="mono"
-                              style={{
-                                background: 'var(--bg-card)',
-                                border: '1px solid var(--border-hairline)',
-                                borderRadius: 8,
-                                padding: '6px 10px',
-                                fontSize: '0.76rem',
-                              }}
-                            >
-                              <span className={`badge ${pos.side === 'LONG' ? 'badge-up' : 'badge-down'}`} style={{ marginRight: 6 }}>
-                                {pos.side} {pos.leverage}x
-                              </span>
-                              <strong>{pos.symbol}</strong> · ${pos.notional_usd.toLocaleString(undefined, { maximumFractionDigits: 0 })} ·{' '}
-                              <span className={pos.unrealized_pnl >= 0 ? 'text-up' : 'text-down'}>
-                                {pos.unrealized_pnl >= 0 ? '+' : ''}${pos.unrealized_pnl.toFixed(2)}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
+              )
+            })}
+          </tr>
+        ))}
+      </thead>
+      <tbody>
+        {table.getRowModel().rows.map((row) => {
+          const p = row.original
+          const isOpen = expandedPod === p.pod_id
+          return (
+            <React.Fragment key={row.id}>
+              <tr>
+                {row.getVisibleCells().map((cell) => {
+                  const isNum = (cell.column.columnDef.meta as any)?.isNum
+                  return (
+                    <td key={cell.id} className={isNum ? 'num' : ''}>
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </td>
-                  </tr>
-                )}
-              </React.Fragment>
-            )
-          })}
-        </tbody>
-      </table>
-    </div>
+                  )
+                })}
+              </tr>
+              {isOpen && (
+                <tr>
+                  <td colSpan={columns.length} style={{ background: 'var(--surface)', padding: '12px 18px' }}>
+                    <div className="muted" style={{ fontSize: '0.78rem', marginBottom: 8 }}>
+                      {p.description}
+                    </div>
+                    {p.positions.length === 0 ? (
+                      <div className="muted mono" style={{ fontSize: '0.75rem' }}>
+                        Flat inventory.
+                      </div>
+                    ) : (
+                      <div className="leg-matrix mono">
+                        {p.positions.map((pos, idx) => (
+                          <span key={`${pos.symbol}-${idx}`} className={`leg-token ${pos.side === 'LONG' ? 'long' : 'short'}`}>
+                            <strong>{pos.side === 'LONG' ? '+' : '−'}{pos.symbol}</strong>
+                            <span className="muted">{pos.leverage}x</span>
+                            <span>${pos.notional_usd.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+                            <span className={pos.unrealized_pnl >= 0 ? 'pos' : 'neg'}>{fmtSignedUsd(pos.unrealized_pnl, 2)}</span>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              )}
+            </React.Fragment>
+          )
+        })}
+      </tbody>
+    </table>
   )
 }

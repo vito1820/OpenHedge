@@ -15,19 +15,16 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import NumberFlow from '@number-flow/react'
-import { Activity, Flame, GripVertical, Layers, Plus, Rocket, Scale, ShieldCheck, Timer, Trash2 } from 'lucide-react'
-import { t } from '../i18n'
 import type { ComboLeg, Lang } from '../types'
+import { fmtSignedPct } from './PodLeaderboardTable'
 import { SyntheticChart } from './SyntheticChart'
 
-interface SortableLegItemProps {
+const SortableLegRow: React.FC<{
   leg: ComboLeg & { id: string }
   onUpdate: (id: string, patch: Partial<ComboLeg>) => void
   onRemove: (id: string) => void
   onInspectBook: (sym: string) => void
-}
-
-const SortableLegRow: React.FC<SortableLegItemProps> = ({ leg, onUpdate, onRemove, onInspectBook }) => {
+}> = ({ leg, onUpdate, onRemove, onInspectBook }) => {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: leg.id })
   const style: React.CSSProperties = {
     transform: CSS.Transform.toString(transform),
@@ -35,26 +32,25 @@ const SortableLegRow: React.FC<SortableLegItemProps> = ({ leg, onUpdate, onRemov
   }
 
   return (
-    <div ref={setNodeRef} style={style} className={`sortable-leg ${isDragging ? 'dragging' : ''}`}>
-      <div className="drag-handle" {...attributes} {...listeners} title="Drag to reorder leg">
-        <GripVertical size={16} />
-      </div>
+    <div ref={setNodeRef} style={style} className={`struct-leg-row ${isDragging ? 'dragging' : ''}`}>
+      <span className="drag-grip mono" {...attributes} {...listeners} title="Drag to reorder">
+        ⋮⋮
+      </span>
       <button
         type="button"
-        className={`btn btn-sm ${leg.side === 'LONG' ? 'btn-emerald' : 'btn-rose'}`}
+        className={`ctl ctl-xs mono ${leg.side === 'LONG' ? '' : 'ctl-neg'}`}
+        style={leg.side === 'LONG' ? { borderColor: 'var(--pos)', color: 'var(--pos)' } : undefined}
         onClick={() => onUpdate(leg.id, { side: leg.side === 'LONG' ? 'SHORT' : 'LONG' })}
       >
         {leg.side}
       </button>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        <input
-          className="input-field mono"
-          value={leg.symbol}
-          onChange={(e) => onUpdate(leg.id, { symbol: e.target.value })}
-          onFocus={() => onInspectBook(leg.symbol)}
-          placeholder="xyz:NVDA / BTC / POLY:..."
-        />
-      </div>
+      <input
+        className="field mono"
+        style={{ padding: '5px 8px', fontSize: '0.8rem' }}
+        value={leg.symbol}
+        onChange={(e) => onUpdate(leg.id, { symbol: e.target.value })}
+        onFocus={() => onInspectBook(leg.symbol)}
+      />
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
         <input
           type="range"
@@ -62,15 +58,15 @@ const SortableLegRow: React.FC<SortableLegItemProps> = ({ leg, onUpdate, onRemov
           max={80}
           value={Math.round(leg.weight * 100)}
           onChange={(e) => onUpdate(leg.id, { weight: Number(e.target.value) / 100 })}
-          style={{ width: 68 }}
+          style={{ width: 76 }}
         />
-        <span className="mono" style={{ fontSize: '0.78rem', width: 36 }}>
+        <span className="mono" style={{ fontSize: '0.76rem', width: 34, textAlign: 'right' }}>
           {Math.round(leg.weight * 100)}%
         </span>
       </div>
       <select
-        className="input-field mono"
-        style={{ padding: '6px 6px', fontSize: '0.78rem' }}
+        className="field mono"
+        style={{ padding: '5px 6px', fontSize: '0.77rem' }}
         value={leg.leverage}
         onChange={(e) => onUpdate(leg.id, { leverage: Number(e.target.value) })}
       >
@@ -80,8 +76,8 @@ const SortableLegRow: React.FC<SortableLegItemProps> = ({ leg, onUpdate, onRemov
           </option>
         ))}
       </select>
-      <button type="button" className="btn btn-sm" style={{ padding: 5 }} onClick={() => onRemove(leg.id)} title="Remove leg">
-        <Trash2 size={13} />
+      <button type="button" className="ctl ctl-xs" onClick={() => onRemove(leg.id)}>
+        ×
       </button>
     </div>
   )
@@ -156,7 +152,7 @@ export const ComboStudio: React.FC<{
         if (!cancelled && dataPrev.ok) setPreview(dataPrev)
         if (!cancelled && dataBt.ok) setBacktest(dataBt)
       } catch {
-        // ignore transient error
+        // ignore
       }
     }, 220)
     return () => {
@@ -219,28 +215,14 @@ export const ComboStudio: React.FC<{
             leverage: l.leverage,
           }))
         )
-        onToast?.(
-          mode === 'beta_neutral'
-            ? `Solved Beta-Neutral weights (Net β = ${data.resulting_net_beta}x)`
-            : `Solved Inverse-Volatility Risk Parity weights (Net β = ${data.resulting_net_beta}x)`,
-          'success'
-        )
+        onToast?.(`Solved ${mode === 'beta_neutral' ? 'Beta-Neutral' : 'Inverse-Vol Parity'} weights (Net Beta ${data.resulting_net_beta}x)`)
       }
     } finally {
       setOptimizing(false)
     }
   }
 
-  const updateLeg = (id: string, patch: Partial<ComboLeg>) => {
-    setLegs((prev) => prev.map((l) => (l.id === id ? { ...l, ...patch } : l)))
-  }
-
-  const removeLeg = (id: string) => {
-    if (legs.length <= 1) return
-    setLegs((prev) => prev.filter((l) => l.id !== id))
-  }
-
-  const addLeg = (sym = 'xyz:GOLD', side: 'LONG' | 'SHORT' = 'LONG') => {
+  const addLeg = (sym: string, side: 'LONG' | 'SHORT') => {
     setLegs((prev) => [...prev, { id: `leg-${Date.now()}`, symbol: sym, side, weight: 0.15, leverage: 2 }])
   }
 
@@ -258,8 +240,6 @@ export const ComboStudio: React.FC<{
         leverage: l.leverage || 2,
       }))
     )
-    const firstPerp = p.legs.find((x: any) => !String(x.symbol).startsWith('POLY:'))
-    if (firstPerp) setBookSym(firstPerp.symbol)
   }
 
   const fire = async (direction: 'FOLLOW' | 'FADE') => {
@@ -287,47 +267,41 @@ export const ComboStudio: React.FC<{
   )
 
   return (
-    <div className="grid-studio">
-      {/* Left: dnd-kit Multi-Leg Builder + Institutional Weight Solvers */}
-      <div className="bento-card">
-        <div className="card-header">
-          <div>
-            <h2 className="card-title">
-              <Layers size={18} color="var(--accent)" />
-              {t(lang, 'studioTitle')}
-            </h2>
-            <div className="card-subtitle">{t(lang, 'studioSub')}</div>
-          </div>
+    <div className="workspace-split-equal">
+      {/* Left: Multi-Leg Structurer & Walk-Forward Stress Table */}
+      <div className="col-divider-right">
+        <div className="section-head" style={{ marginBottom: 14 }}>
+          <h2 className="section-title">
+            {lang === 'zh' ? '多腿合成结构工作台 (Multi-Leg Structurer)' : 'Multi-Leg Synthetic Structurer'}
+          </h2>
           <div style={{ display: 'flex', gap: 6 }}>
-            <button type="button" className="btn btn-sm" disabled={optimizing} onClick={() => runOptimizer('beta_neutral')}>
-              <ShieldCheck size={13} color="var(--emerald)" />
-              {lang === 'zh' ? '一键零 Beta 配平' : 'Solve β = 0'}
+            <button type="button" className="ctl ctl-xs" disabled={optimizing} onClick={() => runOptimizer('beta_neutral')}>
+              {lang === 'zh' ? '求解零 Beta (β = 0)' : 'Solve Beta = 0'}
             </button>
-            <button type="button" className="btn btn-sm" disabled={optimizing} onClick={() => runOptimizer('risk_parity')}>
-              <Scale size={13} color="var(--accent)" />
-              {lang === 'zh' ? '波动率风险平价' : 'Inv-Vol Parity'}
+            <button type="button" className="ctl ctl-xs" disabled={optimizing} onClick={() => runOptimizer('risk_parity')}>
+              {lang === 'zh' ? '波动率反比平价' : 'Inverse-Vol Parity'}
             </button>
           </div>
         </div>
 
-        {/* Preset Quick Chips */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
+        <div className="rfq-presets" style={{ marginBottom: 14, marginTop: 0 }}>
+          <span>{lang === 'zh' ? '标准篮子:' : 'Reference Books:'}</span>
           {presets.map((p) => (
-            <button key={p.slug} type="button" className="btn btn-sm" onClick={() => loadPreset(p)}>
+            <button key={p.slug} type="button" className="rfq-preset-link" onClick={() => loadPreset(p)}>
               {p.name}
             </button>
           ))}
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: 10, marginBottom: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: 12, marginBottom: 10 }}>
           <div>
-            <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--ink-muted)' }}>Combo Name</label>
-            <input className="input-field" value={name} onChange={(e) => setName(e.target.value)} style={{ marginTop: 4 }} />
+            <div className="eyebrow" style={{ marginBottom: 4 }}>BOOK IDENTIFIER</div>
+            <input className="field" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div>
-            <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--ink-muted)' }}>
-              Total Notional: $<NumberFlow value={notional} />
-            </label>
+            <div className="eyebrow" style={{ marginBottom: 4 }}>
+              GROSS NOTIONAL: $<NumberFlow value={notional} />
+            </div>
             <input
               type="range"
               min={5000}
@@ -335,224 +309,138 @@ export const ComboStudio: React.FC<{
               step={5000}
               value={notional}
               onChange={(e) => setNotional(Number(e.target.value))}
-              style={{ width: '100%', marginTop: 11 }}
+              style={{ width: '100%', marginTop: 8 }}
             />
           </div>
         </div>
 
-        <div style={{ marginBottom: 12 }}>
-          <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--ink-muted)' }}>Execution Thesis</label>
-          <input className="input-field" value={thesis} onChange={(e) => setThesis(e.target.value)} style={{ marginTop: 4 }} />
+        <div style={{ marginBottom: 14 }}>
+          <div className="eyebrow" style={{ marginBottom: 4 }}>THESIS & MANDATE NOTE</div>
+          <input className="field" value={thesis} onChange={(e) => setThesis(e.target.value)} />
         </div>
 
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-          <SortableContext items={legs.map((l) => l.id)} strategy={verticalListSortingStrategy}>
-            {legs.map((leg) => (
-              <SortableLegRow
-                key={leg.id}
-                leg={leg}
-                onUpdate={updateLeg}
-                onRemove={removeLeg}
-                onInspectBook={(sym) => {
-                  if (!sym.startsWith('POLY:')) setBookSym(sym)
-                }}
-              />
-            ))}
-          </SortableContext>
-        </DndContext>
+        <div style={{ borderTop: '1px solid var(--line)', marginBottom: 12 }}>
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+            <SortableContext items={legs.map((l) => l.id)} strategy={verticalListSortingStrategy}>
+              {legs.map((leg) => (
+                <SortableLegRow
+                  key={leg.id}
+                  leg={leg}
+                  onUpdate={(id, patch) => setLegs((prev) => prev.map((l) => (l.id === id ? { ...l, ...patch } : l)))}
+                  onRemove={(id) => legs.length > 1 && setLegs((prev) => prev.filter((l) => l.id !== id))}
+                  onInspectBook={(sym) => !sym.startsWith('POLY:') && setBookSym(sym)}
+                />
+              ))}
+            </SortableContext>
+          </DndContext>
+        </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, margin: '10px 0 16px' }}>
-          <button type="button" className="btn btn-sm" onClick={() => addLeg('xyz:NVDA', 'LONG')}>
-            <Plus size={12} /> xyz:NVDA (24/7 Perp)
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 16 }}>
+          <button type="button" className="ctl ctl-xs" onClick={() => addLeg('xyz:NVDA', 'LONG')}>
+            Add xyz:NVDA
           </button>
-          <button type="button" className="btn btn-sm" onClick={() => addLeg('xyz:XYZ100', 'SHORT')}>
-            <Plus size={12} /> Short Nasdaq-100 Perp
+          <button type="button" className="ctl ctl-xs" onClick={() => addLeg('xyz:XYZ100', 'SHORT')}>
+            Add Short xyz:XYZ100
           </button>
-          <button type="button" className="btn btn-sm" onClick={() => addLeg('xyz:GOLD', 'LONG')}>
-            <Plus size={12} /> 24/7 Gold Perp
+          <button type="button" className="ctl ctl-xs" onClick={() => addLeg('xyz:GOLD', 'LONG')}>
+            Add xyz:GOLD
           </button>
-          <button type="button" className="btn btn-sm" onClick={() => addLeg('POLY:AUTO_TAIL', 'LONG')}>
-            <Plus size={12} /> Polymarket Tail Shield
+          <button type="button" className="ctl ctl-xs" onClick={() => addLeg('POLY:AUTO_TAIL', 'LONG')}>
+            Add Polymarket Tail
           </button>
         </div>
 
-        {/* OMS Bracket Controls */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: '1fr 1fr',
-            gap: 10,
-            padding: '12px 14px',
-            background: 'var(--bg-subtle)',
-            borderRadius: 10,
-            border: '1px solid var(--border-hairline)',
-            marginBottom: 16,
-          }}
-        >
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
           <div>
-            <span style={{ fontSize: '0.75rem', color: 'var(--ink-muted)', fontWeight: 600 }}>
-              Automated Bracket Take-Profit (+%)
-            </span>
-            <input
-              type="number"
-              step="0.5"
-              className="input-field mono"
-              value={tpPct}
-              onChange={(e) => setTpPct(Number(e.target.value))}
-              style={{ marginTop: 4 }}
-            />
+            <div className="eyebrow" style={{ marginBottom: 4 }}>OMS TAKE-PROFIT (+%)</div>
+            <input type="number" step="0.5" className="field mono" value={tpPct} onChange={(e) => setTpPct(Number(e.target.value))} />
           </div>
           <div>
-            <span style={{ fontSize: '0.75rem', color: 'var(--ink-muted)', fontWeight: 600 }}>
-              Automated Bracket Stop-Loss (-%)
-            </span>
-            <input
-              type="number"
-              step="0.5"
-              className="input-field mono"
-              value={slPct}
-              onChange={(e) => setSlPct(Number(e.target.value))}
-              style={{ marginTop: 4 }}
-            />
+            <div className="eyebrow" style={{ marginBottom: 4 }}>OMS STOP-LOSS (−%)</div>
+            <input type="number" step="0.5" className="field mono" value={slPct} onChange={(e) => setSlPct(Number(e.target.value))} />
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button type="button" className="btn btn-primary" disabled={submitting} onClick={() => fire('FOLLOW')} style={{ flex: 1 }}>
-            <Rocket size={15} />
-            {lang === 'zh' ? '原子化一键部署 Combo' : 'Deploy Universal Combo'}
+        <div style={{ display: 'flex', gap: 8, marginBottom: 28 }}>
+          <button type="button" className="ctl ctl-solid" disabled={submitting} onClick={() => fire('FOLLOW')}>
+            {lang === 'zh' ? '原子化执行建仓' : 'Execute Multi-Leg Book'}
           </button>
-          <button type="button" className="btn btn-rose" disabled={submitting} onClick={() => fire('FADE')}>
-            <Flame size={15} />
-            {lang === 'zh' ? '反向做对手盘 (Fade)' : 'Invert & Fade'}
+          <button type="button" className="ctl ctl-neg" disabled={submitting} onClick={() => fire('FADE')}>
+            {lang === 'zh' ? '全腿反向建仓 (Invert)' : 'Execute Inverted'}
           </button>
           <button
             type="button"
-            className="btn"
+            className="ctl"
             disabled={submitting}
             onClick={() => onArmTwap(legs[0]?.symbol || 'xyz:NVDA', legs[0]?.side || 'LONG', Math.round(notional * 0.5))}
-            title="Arm 5-slice Sleeping-Agent OMS TWAP order on primary leg"
           >
-            <Timer size={14} /> 5-Slice TWAP
+            Arm 5-Slice TWAP
           </button>
         </div>
 
-        {/* Institutional Historical Backtest & 4 Macro Stress-Test Scenarios */}
+        {/* Walk-Forward Backtest & Stress Ledger */}
         {backtest?.metrics && (
-          <div style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid var(--border-hairline)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <div style={{ fontWeight: 700, fontSize: '0.88rem', display: 'flex', alignItems: 'center', gap: 6 }}>
-                <Activity size={15} color="var(--accent)" />
-                {lang === 'zh'
-                  ? `净费率历史回测 (${backtest.days_evaluated} 交易日) & 极端宏观危机压力测试`
-                  : `Fee-Adjusted Walk-Forward Backtest (${backtest.days_evaluated}d) & Macro Crash Stress-Test`}
-              </div>
-              <span className="badge badge-neutral mono">95% Daily VaR: ${backtest.metrics.daily_var_95_usd.toLocaleString()}</span>
+          <div>
+            <div className="section-head">
+              <h3 className="section-title">
+                {lang === 'zh' ? `历史净值检验 (${backtest.days_evaluated}d) & 宏观危机压力测试` : `Walk-Forward Attribution (${backtest.days_evaluated}d) & Stress Matrix`}
+              </h3>
+              <span className="section-note mono">
+                Sharpe {backtest.metrics.sharpe_ratio} · 95% VaR ${backtest.metrics.daily_var_95_usd.toLocaleString()}
+              </span>
             </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginBottom: 12 }} className="mono">
-              <div style={{ padding: '8px 10px', borderRadius: 8, background: 'var(--bg-subtle)' }}>
-                <div style={{ fontSize: '0.7rem', color: 'var(--ink-muted)' }}>SHARPE / SORTINO</div>
-                <div style={{ fontWeight: 700, fontSize: '0.92rem', marginTop: 2 }}>
-                  {backtest.metrics.sharpe_ratio} / {backtest.metrics.sortino_ratio}
-                </div>
-              </div>
-              <div style={{ padding: '8px 10px', borderRadius: 8, background: 'var(--bg-subtle)' }}>
-                <div style={{ fontSize: '0.7rem', color: 'var(--ink-muted)' }}>MAX DRAWDOWN</div>
-                <div style={{ fontWeight: 700, fontSize: '0.92rem', marginTop: 2, color: 'var(--emerald)' }}>
-                  -{backtest.metrics.max_drawdown_pct}% <span style={{ fontSize: '0.72rem', color: 'var(--ink-muted)' }}>(NDX -{backtest.metrics.benchmark_max_dd_pct}%)</span>
-                </div>
-              </div>
-              <div style={{ padding: '8px 10px', borderRadius: 8, background: 'var(--bg-subtle)' }}>
-                <div style={{ fontSize: '0.7rem', color: 'var(--ink-muted)' }}>EXCESS vs NDX</div>
-                <div className={backtest.metrics.excess_return_pct >= 0 ? 'text-up' : 'text-down'} style={{ fontSize: '0.92rem', marginTop: 2 }}>
-                  {backtest.metrics.excess_return_pct >= 0 ? '+' : ''}
-                  {backtest.metrics.excess_return_pct}%
-                </div>
-              </div>
-              <div style={{ padding: '8px 10px', borderRadius: 8, background: 'var(--bg-subtle)' }}>
-                <div style={{ fontSize: '0.7rem', color: 'var(--ink-muted)' }}>ANNUAL VOL / WIN</div>
-                <div style={{ fontWeight: 700, fontSize: '0.92rem', marginTop: 2 }}>
-                  {backtest.metrics.annual_vol_pct}% · {backtest.metrics.win_days_pct}%
-                </div>
-              </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-              {(backtest.stress_tests || []).map((sc: any) => (
-                <div
-                  key={sc.id}
-                  style={{
-                    padding: '9px 11px',
-                    borderRadius: 9,
-                    border: '1px solid var(--border-hairline)',
-                    background: 'var(--bg-subtle)',
-                    fontSize: '0.77rem',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: 8,
-                  }}
-                >
-                  <div>
-                    <div style={{ fontWeight: 600 }}>{lang === 'zh' ? sc.name_zh : sc.name}</div>
-                    <div style={{ color: 'var(--ink-muted)', fontSize: '0.72rem' }}>
-                      Naked NDX: {sc.naked_benchmark_pct}% · Protection:{' '}
-                      <span className={sc.drawdown_saved_pct >= 0 ? 'text-up' : 'text-down'}>
-                        {sc.drawdown_saved_pct >= 0 ? '+' : ''}
-                        {sc.drawdown_saved_pct}%
-                      </span>
-                    </div>
-                  </div>
-                  <div className={`mono ${sc.combo_pnl_pct >= 0 ? 'text-up' : 'text-down'}`} style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                    {sc.combo_pnl_pct >= 0 ? '+' : ''}
-                    {sc.combo_pnl_pct}%
-                  </div>
-                </div>
-              ))}
-            </div>
+            <table className="ledger-table mono">
+              <thead>
+                <tr>
+                  <th>{lang === 'zh' ? '压力场景' : 'Macro Shock Scenario'}</th>
+                  <th className="num">NDX Benchmark</th>
+                  <th className="num">Structured Book</th>
+                  <th className="num">Drawdown Saved</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(backtest.stress_tests || []).map((sc: any) => (
+                  <tr key={sc.id}>
+                    <td style={{ fontFamily: 'inherit' }}>{lang === 'zh' ? sc.name_zh : sc.name}</td>
+                    <td className="num neg">{fmtSignedPct(sc.naked_benchmark_pct)}</td>
+                    <td className={`num ${sc.combo_pnl_pct >= 0 ? 'pos' : 'neg'}`} style={{ fontWeight: 600 }}>
+                      {fmtSignedPct(sc.combo_pnl_pct)}
+                    </td>
+                    <td className={`num ${sc.drawdown_saved_pct >= 0 ? 'pos' : 'neg'}`}>{fmtSignedPct(sc.drawdown_saved_pct)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </div>
 
-      {/* Right: Synthetic NAV Curve + Live L2 Orderbook */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <div className="bento-card">
-          <div className="card-header" style={{ marginBottom: 8 }}>
+      {/* Right: Synthetic Index Plot + Side-by-Side L2 Depth Book */}
+      <div>
+        <div className="section-block">
+          <div className="section-head" style={{ marginBottom: 12 }}>
             <div>
-              <h3 className="card-title">{t(lang, 'syntheticChartTitle')}</h3>
-              <div className="card-subtitle">48-Hour Cross-Market Synthetic Index</div>
+              <h3 className="section-title">{lang === 'zh' ? '合成净值走势 (Base = 100.00)' : 'Synthetic Index Replay (Base = 100.00)'}</h3>
+              <div className="section-note mono">
+                Net Beta {preview?.net_beta ?? 0}x · Carry {fmtSignedPct(preview?.net_funding_annual_pct ?? 0, 2)} APR
+              </div>
             </div>
-            <div style={{ textAlign: 'right' }} className="mono">
-              <div style={{ fontSize: '1.35rem', fontWeight: 700 }}>
-                <NumberFlow value={preview?.current_nav ?? 100} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} />
-              </div>
-              <div style={{ fontSize: '0.75rem', color: (preview?.window_return_pct ?? 0) >= 0 ? 'var(--emerald)' : 'var(--rose)' }}>
-                {(preview?.window_return_pct ?? 0) >= 0 ? '+' : ''}
-                {(preview?.window_return_pct ?? 0).toFixed(2)}% replay
-              </div>
+            <div className="serif-num" style={{ fontSize: '1.85rem', fontWeight: 500 }}>
+              <NumberFlow value={preview?.current_nav ?? 100} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} />
             </div>
           </div>
-
           <SyntheticChart series={preview?.nav_series || []} />
-
-          <div style={{ display: 'flex', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
-            <span className="badge badge-neutral mono">Net Beta: {preview?.net_beta ?? 0}x</span>
-            <span className={`badge mono ${(preview?.net_funding_annual_pct ?? 0) >= 0 ? 'badge-up' : 'badge-amber'}`}>
-              Net Funding Carry: {(preview?.net_funding_annual_pct ?? 0) >= 0 ? '+' : ''}
-              {preview?.net_funding_annual_pct ?? 0}% APR
-            </span>
-            <span className="badge badge-blue mono">Legs: {legs.length}</span>
-          </div>
         </div>
 
-        <div className="bento-card">
-          <div className="card-header" style={{ marginBottom: 10 }}>
+        <div className="section-block">
+          <div className="section-head" style={{ marginBottom: 10 }}>
             <div>
-              <h3 className="card-title">{t(lang, 'l2BookTitle')}</h3>
-              <div className="card-subtitle">Real-time L2 slippage depth walk before execution</div>
+              <h3 className="section-title">Hyperliquid L2 Orderbook</h3>
+              <div className="section-note mono">
+                Mid ${Number(l2Book?.mid_price || 0).toLocaleString()} · Spread {l2Book?.spread_bps ?? '—'} bps
+              </div>
             </div>
-            <select className="input-field mono" style={{ width: 145, padding: '5px 8px' }} value={bookSym} onChange={(e) => setBookSym(e.target.value)}>
+            <select className="field mono" style={{ width: 136, padding: '4px 7px' }} value={bookSym} onChange={(e) => setBookSym(e.target.value)}>
               {['xyz:NVDA', 'xyz:TSLA', 'xyz:XYZ100', 'xyz:GOLD', 'xyz:PLTR', 'xyz:COIN', 'BTC', 'ETH', 'SOL', 'HYPE'].map((s) => (
                 <option key={s} value={s}>
                   {s}
@@ -562,28 +450,24 @@ export const ComboStudio: React.FC<{
           </div>
 
           {l2Book && (
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', color: 'var(--ink-muted)', marginBottom: 6 }} className="mono">
-                <span>Mid: ${Number(l2Book.mid_price || 0).toLocaleString()}</span>
-                <span>Spread: {l2Book.spread_bps} bps</span>
-                <span>Imbalance: {(Number(l2Book.imbalance || 0) * 100).toFixed(1)}%</span>
-              </div>
-              <div className="mono">
-                {[...(l2Book.asks || [])].slice(0, 5).reverse().map((a: any, idx: number) => (
-                  <div key={`a-${idx}`} className="l2-row">
-                    <div className="l2-bar" style={{ width: `${Math.min(100, (a.usd / maxBookUsd) * 100)}%`, background: 'var(--rose)' }} />
-                    <span style={{ color: 'var(--rose)' }}>{Number(a.px).toLocaleString()}</span>
-                    <span style={{ color: 'var(--ink-secondary)' }}>${Number(a.usd).toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+            <div className="book-grid mono">
+              <div>
+                <div className="eyebrow" style={{ marginBottom: 4 }}>BIDS (USD DEPTH)</div>
+                {(l2Book.bids || []).slice(0, 7).map((b: any, idx: number) => (
+                  <div key={`b-${idx}`} className="book-line">
+                    <div className="book-depth" style={{ width: `${Math.min(100, (b.usd / maxBookUsd) * 100)}%`, background: 'var(--pos)' }} />
+                    <span className="pos">{Number(b.px).toLocaleString()}</span>
+                    <span className="muted">${Number(b.usd).toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
                   </div>
                 ))}
-                <div style={{ textAlign: 'center', padding: '4px 0', fontSize: '0.76rem', fontWeight: 700, color: 'var(--accent)' }}>
-                  ── L2 Spread {l2Book.spread_bps} bps ──
-                </div>
-                {(l2Book.bids || []).slice(0, 5).map((b: any, idx: number) => (
-                  <div key={`b-${idx}`} className="l2-row">
-                    <div className="l2-bar" style={{ width: `${Math.min(100, (b.usd / maxBookUsd) * 100)}%`, background: 'var(--emerald)' }} />
-                    <span style={{ color: 'var(--emerald)' }}>{Number(b.px).toLocaleString()}</span>
-                    <span style={{ color: 'var(--ink-secondary)' }}>${Number(b.usd).toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+              </div>
+              <div>
+                <div className="eyebrow" style={{ marginBottom: 4 }}>ASKS (USD DEPTH)</div>
+                {(l2Book.asks || []).slice(0, 7).map((a: any, idx: number) => (
+                  <div key={`a-${idx}`} className="book-line">
+                    <div className="book-depth" style={{ width: `${Math.min(100, (a.usd / maxBookUsd) * 100)}%`, background: 'var(--neg)' }} />
+                    <span className="neg">{Number(a.px).toLocaleString()}</span>
+                    <span className="muted">${Number(a.usd).toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
                   </div>
                 ))}
               </div>
