@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { useDropzone } from 'react-dropzone'
+import { localizeIntentText, localizeRival, t } from '../i18n'
 import type { ComboLeg, IntentDossier, IntentPlaybook, Lang, ShadowRival } from '../types'
-import { fmtSignedPct } from './PodLeaderboardTable'
+import { fmtPct } from './OrderTicketRail'
+import { MiniSparkline } from './RobinhoodCharts'
 
 export const IntentDecoderLab: React.FC<{
   lang: Lang
@@ -15,7 +17,7 @@ export const IntentDecoderLab: React.FC<{
 }> = ({ lang, rivals, selectedRivalId, onSelectRival, externalDossier, onDeployPlaybook, onOpenInStudio, onToast }) => {
   const [dossier, setDossier] = useState<IntentDossier | null>(null)
   const [loading, setLoading] = useState(false)
-  const [customName, setCustomName] = useState('External Portfolio / 13F')
+  const [customName, setCustomName] = useState(lang === 'en' ? 'Custom Whale / 13F' : lang === 'zh-TW' ? '自訂巨鯨 / 13F 組合' : '自定义巨鲸 / 13F 组合')
   const [customText, setCustomText] = useState('LONG xyz:NVDA 45%, LONG AVGO 30%, SHORT xyz:INTC 25%')
 
   useEffect(() => {
@@ -52,9 +54,16 @@ export const IntentDecoderLab: React.FC<{
       const data = await res.json()
       if (data.ok) {
         setDossier(data)
-        onToast(`Decoded positioning for ${data.subject_name}`, 'success')
+        onToast(
+          lang === 'en'
+            ? `Decoded ${data.subject_name}`
+            : lang === 'zh-TW'
+              ? `已推斷 ${data.subject_name} 交易意圖`
+              : `已推断 ${data.subject_name} 交易意图`,
+          'success'
+        )
       } else {
-        onToast(data.error || 'Failed to parse holdings', 'error')
+        onToast(data.error || 'Parse error', 'error')
       }
     } finally {
       setLoading(false)
@@ -81,213 +90,148 @@ export const IntentDecoderLab: React.FC<{
     accept: { 'text/csv': ['.csv'], 'application/json': ['.json'], 'text/plain': ['.txt', '.tsv'] },
   })
 
+  const activeRivalLoc = rivals.find((r) => r.rival_id === selectedRivalId)
+  const displaySubjectName =
+    (!externalDossier && activeRivalLoc
+      ? localizeRival(activeRivalLoc.rival_id, activeRivalLoc.name, activeRivalLoc.archetype, activeRivalLoc.source_badge, lang).name
+      : dossier?.subject_name) || ''
+
+  const locIntent = dossier ? localizeIntentText(dossier, displaySubjectName, lang) : null
+
   return (
-    <div className="workspace-split-equal">
-      {/* Left Column: Tracked Institutional Shadow Ledger + CSV/JSON Ingestion */}
-      <div className="col-divider-right">
-        <div className="section-block">
-          <div className="section-head">
-            <h2 className="section-title">
-              {lang === 'zh' ? '机构 / 巨鲸基准账本 (Shadow Benchmarks)' : 'Institutional & On-Chain Shadow Ledger'}
-            </h2>
-            <span className="section-note">{lang === 'zh' ? '点击任意席位解码战略意图' : 'Select a book to decode intent'}</span>
-          </div>
+    <div className="rh-container">
+      {/* Left Stream: Breathable Robinhood Rival List + Dropzone */}
+      <div>
+        <h1 style={{ fontSize: '1.75rem', fontWeight: 750, letterSpacing: '-0.035em', margin: '0 0 6px' }}>
+          {t(lang, 'rivalsHeader')}
+        </h1>
+        <p className="muted" style={{ margin: '0 0 22px', fontSize: '0.9rem' }}>
+          {t(lang, 'rivalsSub')}
+        </p>
 
-          <table className="ledger-table">
-            <thead>
-              <tr>
-                <th>{lang === 'zh' ? '基准席位' : 'Benchmark Book'}</th>
-                <th>{lang === 'zh' ? '披露来源' : 'Disclosure'}</th>
-                <th className="num">{lang === 'zh' ? '拥挤度' : 'Crowding'}</th>
-                <th className="num">30d</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rivals.map((r) => {
-                const active = selectedRivalId === r.rival_id && !externalDossier
-                return (
-                  <tr
-                    key={r.rival_id}
-                    style={{
-                      cursor: 'pointer',
-                      background: active ? 'var(--surface-2)' : undefined,
-                    }}
-                    onClick={() => {
-                      onSelectRival(r.rival_id)
-                      decodeRival(r.rival_id)
-                    }}
-                  >
-                    <td>
-                      <div style={{ fontWeight: active ? 700 : 600, color: active ? 'var(--signal)' : 'var(--ink)' }}>
-                        {r.name}
-                      </div>
-                      <div className="muted" style={{ fontSize: '0.73rem' }}>
-                        {r.archetype}
-                      </div>
-                    </td>
-                    <td className="mono muted" style={{ fontSize: '0.73rem' }}>
-                      {r.source_badge}
-                    </td>
-                    <td className="num mono" style={{ width: 92 }}>
-                      <div>{r.crowding_score}/100</div>
-                      <div className="rail">
-                        <i
-                          style={{
-                            width: `${r.crowding_score}%`,
-                            background: r.crowding_score >= 80 ? 'var(--neg)' : 'var(--signal)',
-                          }}
-                        />
-                      </div>
-                    </td>
-                    <td className={`num mono ${r.return_30d_pct >= 0 ? 'pos' : 'neg'}`} style={{ fontWeight: 600 }}>
-                      {fmtSignedPct(r.return_30d_pct)}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+        <div className="rh-list" style={{ marginBottom: 28 }}>
+          {rivals.map((r) => {
+            const loc = localizeRival(r.rival_id, r.name, r.archetype, r.source_badge, lang)
+            const selected = selectedRivalId === r.rival_id && !externalDossier
+            return (
+              <div
+                key={r.rival_id}
+                className="rh-row"
+                style={selected ? { background: 'var(--panel)' } : undefined}
+                onClick={() => {
+                  onSelectRival(r.rival_id)
+                  decodeRival(r.rival_id)
+                }}
+              >
+                <div>
+                  <div className="rh-row-title" style={selected ? { color: 'var(--green)' } : undefined}>
+                    {loc.name}
+                  </div>
+                  <div className="rh-row-sub">
+                    {loc.archetype} · {t(lang, 'crowdingLabel')} {r.crowding_score}/100
+                  </div>
+                </div>
+                <MiniSparkline seed={r.rival_id} changePct={r.return_30d_pct} />
+                <div className="rh-row-right">
+                  <div>
+                    <div className="muted" style={{ fontSize: '0.73rem' }}>{loc.badge}</div>
+                    <div className="muted" style={{ fontSize: '0.73rem' }}>{t(lang, 'return30d')}</div>
+                  </div>
+                  <span className={`price-chip mono ${r.return_30d_pct >= 0 ? 'up' : 'down'}`}>
+                    {fmtPct(r.return_30d_pct)}
+                  </span>
+                </div>
+              </div>
+            )
+          })}
         </div>
 
-        <div className="section-block">
-          <div className="section-head" style={{ marginBottom: 12 }}>
-            <h3 className="section-title">
-              {lang === 'zh' ? '导入自定义持仓 / 成交表 (CSV · JSON · 文本)' : 'Ingest Custom Holdings / Fills (CSV · JSON · Text)'}
-            </h3>
-            <span className="section-note">{lang === 'zh' ? '支持结合本地 API Key 推理' : 'Supports BYO LLM key'}</span>
-          </div>
-
-          <div {...getRootProps()} className={`clean-dropzone ${isDragActive ? 'active' : ''}`} style={{ marginBottom: 10 }}>
-            <input {...getInputProps()} />
-            <div style={{ fontWeight: 600 }}>
-              {lang === 'zh'
-                ? '将 13F / 钱包导出 CSV 或 JSON 文件拖入此处，或点击选择文件'
-                : 'Drop a 13F, wallet, or broker CSV / JSON export here, or click to select'}
-            </div>
-            <div className="muted" style={{ fontSize: '0.74rem', marginTop: 3 }}>
-              Columns: <span className="mono">symbol, side, weight</span> (or free text below)
-            </div>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8, marginBottom: 8 }}>
-            <input className="field" value={customName} onChange={(e) => setCustomName(e.target.value)} />
-            <button type="button" className="ctl ctl-solid" disabled={loading} onClick={() => decodeCustomText(customText, customName)}>
-              {lang === 'zh' ? '解码自定义组合' : 'Decode Book'}
-            </button>
-          </div>
-          <textarea className="field mono" rows={2} value={customText} onChange={(e) => setCustomText(e.target.value)} />
+        {/* Custom Upload Dropzone */}
+        <div {...getRootProps()} className={`dropzone-clean ${isDragActive ? 'active' : ''}`} style={{ marginBottom: 12 }}>
+          <input {...getInputProps()} />
+          <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>{t(lang, 'dropTitle')}</div>
+          <div className="muted" style={{ fontSize: '0.8rem', marginTop: 4 }}>{t(lang, 'dropSub')}</div>
         </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 10, marginBottom: 10 }}>
+          <input className="rh-input" value={customName} onChange={(e) => setCustomName(e.target.value)} />
+          <button type="button" className="pill-btn pill-cta" disabled={loading} onClick={() => decodeCustomText(customText, customName)}>
+            {t(lang, 'decodeBtn')}
+          </button>
+        </div>
+        <textarea className="rh-input mono" rows={2} value={customText} onChange={(e) => setCustomText(e.target.value)} />
       </div>
 
-      {/* Right Column: Decoded Strategic Intent & Counter-Positioning Matrix */}
-      <div>
-        {dossier ? (
-          <div>
-            <div className="section-head" style={{ marginBottom: 14 }}>
-              <div>
-                <div className="eyebrow">{dossier.engine_mode}</div>
-                <h2 className="section-title" style={{ fontSize: '1.15rem', marginTop: 3 }}>
-                  {dossier.subject_name}
-                </h2>
-              </div>
-              <div className="mono muted" style={{ fontSize: '0.75rem', textAlign: 'right' }}>
-                Beta {dossier.metrics.net_beta}x · Carry {fmtSignedPct(dossier.metrics.net_funding_annual_pct, 1)} APR
-              </div>
+      {/* Right Sticky Rail: Decoded Intent & 3 One-Tap Action Cards */}
+      <aside className="sticky-rail">
+        {dossier && (
+          <div className="order-ticket">
+            <div style={{ fontSize: '1.12rem', fontWeight: 750, marginBottom: 4 }}>{displaySubjectName}</div>
+            <div className="muted mono" style={{ fontSize: '0.77rem', marginBottom: 14 }}>
+              Beta {dossier.metrics.net_beta}x · {t(lang, 'crowdingLabel')} {dossier.crowding_score}/100
             </div>
 
-            <div className="leg-matrix mono" style={{ marginBottom: 16 }}>
-              {dossier.analyzed_legs.map((l, idx) => (
-                <span key={idx} className={`leg-token ${l.side === 'LONG' ? 'long' : 'short'}`}>
-                  <strong className={l.side === 'LONG' ? 'pos' : 'neg'}>
-                    {l.side === 'LONG' ? '+' : '−'}
-                    {Math.round(l.weight * 100)}%
-                  </strong>
-                  <span>{l.symbol}</span>
-                </span>
-              ))}
+            <div style={{ background: 'var(--panel)', borderRadius: 14, padding: '12px 14px', marginBottom: 12 }}>
+              <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--green)', marginBottom: 4 }}>
+                {t(lang, 'intentThesisTitle')}
+              </div>
+              <div style={{ fontSize: '0.83rem', lineHeight: 1.5 }}>{locIntent?.intent}</div>
             </div>
 
-            <div style={{ borderTop: '1px solid var(--line)', borderBottom: '1px solid var(--line)', padding: '14px 0', marginBottom: 20 }}>
-              <div style={{ marginBottom: 12 }}>
-                <div className="eyebrow" style={{ color: 'var(--signal)', marginBottom: 4 }}>
-                  {lang === 'zh' ? '推断战略意图 · INFERRED THESIS' : 'INFERRED STRATEGIC INTENT'} ({dossier.posture})
-                </div>
-                <div style={{ fontSize: '0.86rem', lineHeight: 1.55 }}>{dossier.inferred_intent}</div>
+            <div style={{ background: 'var(--panel)', borderRadius: 14, padding: '12px 14px', marginBottom: 16 }}>
+              <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--red)', marginBottom: 4 }}>
+                {t(lang, 'intentVulnTitle')}
               </div>
-              <div>
-                <div className="eyebrow" style={{ color: 'var(--neg)', marginBottom: 4 }}>
-                  {lang === 'zh' ? '结构性敞口软肋 · STRUCTURAL VULNERABILITY' : 'STRUCTURAL VULNERABILITY & CROWDING'}
-                </div>
-                <div style={{ fontSize: '0.86rem', lineHeight: 1.55 }}>{dossier.vulnerability}</div>
-              </div>
-            </div>
-
-            <div className="eyebrow" style={{ marginBottom: 10 }}>
-              {lang === 'zh' ? '可执行响应方案 (跟单 / 反向猎杀 / 演化新结构)' : 'EXECUTABLE COUNTER-POSITIONING RESPONSES'}
+              <div style={{ fontSize: '0.83rem', lineHeight: 1.5 }}>{locIntent?.vuln}</div>
             </div>
 
             {(['EVOLVE', 'FOLLOW', 'FADE'] as const).map((key) => {
               const pb = dossier.playbooks[key]
               const isRec = dossier.recommended_action === key
+              const titleLabel =
+                key === 'EVOLVE' ? t(lang, 'actionEvolve') : key === 'FOLLOW' ? t(lang, 'actionFollow') : t(lang, 'actionFade')
               return (
                 <div
                   key={key}
                   style={{
-                    border: isRec ? '1px solid var(--signal)' : '1px solid var(--line)',
-                    background: isRec ? 'var(--surface)' : 'transparent',
-                    padding: '13px 15px',
+                    border: isRec ? '1.5px solid var(--green)' : '1px solid var(--border)',
+                    borderRadius: 14,
+                    padding: '12px 14px',
                     marginBottom: 10,
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 4 }}>
-                    <div style={{ fontWeight: 660, fontSize: '0.89rem' }}>
-                      <span className="mono muted" style={{ marginRight: 8 }}>
-                        [{key}]
-                      </span>
-                      {pb.label}
-                    </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                    <strong style={{ fontSize: '0.88rem' }}>{titleLabel}</strong>
                     {isRec && (
-                      <span className="mono" style={{ fontSize: '0.7rem', color: 'var(--signal)', fontWeight: 650 }}>
-                        RECOMMENDED
+                      <span className="pill-btn" style={{ background: 'var(--green-bg)', color: 'var(--green)', padding: '2px 9px', fontSize: '0.72rem' }}>
+                        {t(lang, 'recommendedBadge')}
                       </span>
                     )}
                   </div>
-                  <div className="muted" style={{ fontSize: '0.78rem', marginBottom: 10 }}>
-                    {pb.subtitle}
+
+                  <div className="mono" style={{ fontSize: '0.76rem', color: 'var(--ink-2)', marginBottom: 10 }}>
+                    {pb.legs.map((l: ComboLeg) => `${l.side === 'LONG' ? '+' : '−'}${Math.round(l.weight * 100)}% ${l.symbol}`).join(' · ')}
                   </div>
-                  <div className="leg-matrix mono" style={{ marginBottom: 12 }}>
-                    {pb.legs.map((l: ComboLeg, idx: number) => (
-                      <span key={idx} className={`leg-token ${l.side === 'LONG' ? 'long' : 'short'}`}>
-                        <strong className={l.side === 'LONG' ? 'pos' : 'neg'}>
-                          {l.side === 'LONG' ? '+' : '−'}
-                          {Math.round(l.weight * 100)}%
-                        </strong>
-                        <span>{l.symbol}</span>
-                      </span>
-                    ))}
-                  </div>
+
                   <div style={{ display: 'flex', gap: 8 }}>
                     <button
                       type="button"
-                      className={`ctl ctl-xs ${key === 'EVOLVE' ? 'ctl-solid' : key === 'FADE' ? 'ctl-neg' : ''}`}
+                      className={`pill-btn ${key === 'EVOLVE' ? 'pill-green' : key === 'FADE' ? 'pill-red' : 'pill-cta'}`}
+                      style={{ flex: 1 }}
                       onClick={() => onDeployPlaybook(pb)}
                     >
-                      {lang === 'zh' ? '直接执行 ($35,000)' : 'Execute ($35,000)'}
+                      {t(lang, 'executePlaybookBtn')}
                     </button>
-                    <button type="button" className="ctl ctl-xs" onClick={() => onOpenInStudio(pb)}>
-                      {lang === 'zh' ? '载入结构台微调' : 'Edit Weights'}
+                    <button type="button" className="pill-btn" onClick={() => onOpenInStudio(pb)}>
+                      {t(lang, 'customizeBtn')}
                     </button>
                   </div>
                 </div>
               )
             })}
           </div>
-        ) : (
-          <div className="muted mono" style={{ paddingTop: 24 }}>
-            Decoding benchmark book...
-          </div>
         )}
-      </div>
+      </aside>
     </div>
   )
 }

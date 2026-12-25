@@ -1,6 +1,8 @@
 import React from 'react'
+import { t } from '../i18n'
 import type { ComboLeg, Lang } from '../types'
-import { fmtSignedPct } from './PodLeaderboardTable'
+import { fmtPct } from './OrderTicketRail'
+import { MiniSparkline } from './RobinhoodCharts'
 
 export const FreeMeshView: React.FC<{
   lang: Lang
@@ -15,179 +17,126 @@ export const FreeMeshView: React.FC<{
   const llama = mesh?.onchain_liquidity
 
   return (
-    <div style={{ paddingTop: 22, paddingBottom: 56 }}>
-      {/* Macro & Liquidity Strip */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(4, 1fr)',
-          gap: 24,
-          paddingBottom: 20,
-          borderBottom: '1px solid var(--line)',
-          marginBottom: 24,
-        }}
-      >
-        <div>
-          <div className="eyebrow">CBOE VIX / US 10Y TREASURY</div>
-          <div className="serif-num" style={{ fontSize: '1.85rem', margin: '4px 0' }}>
-            {vix?.value ?? '—'} <span className="muted" style={{ fontSize: '1.1rem' }}>/ {us10y?.value ?? '—'}%</span>
+    <div className="rh-single">
+      <h1 style={{ fontSize: '1.75rem', fontWeight: 750, letterSpacing: '-0.035em', margin: '0 0 6px' }}>
+        {t(lang, 'marketsHeader')}
+      </h1>
+      <p className="muted" style={{ margin: '0 0 22px', fontSize: '0.9rem' }}>
+        {t(lang, 'marketsSub')}
+      </p>
+
+      <div className="stat-strip">
+        <div className="stat-tile">
+          <div className="stat-label">{t(lang, 'vixRatesTitle')}</div>
+          <div className="stat-num mono">
+            {vix?.value ?? '—'} <span className="muted" style={{ fontWeight: 500 }}>/ {us10y?.value ?? '—'}%</span>
           </div>
-          <div className="mono muted" style={{ fontSize: '0.75rem' }}>{mesh?.macro_regime?.vol_regime || 'NORMAL_DISPERSION'}</div>
         </div>
-        <div>
-          <div className="eyebrow">ECB FX REFERENCE (USD/JPY)</div>
-          <div className="serif-num" style={{ fontSize: '1.85rem', margin: '4px 0' }}>¥{fx?.USDJPY ?? '—'}</div>
-          <div className="mono muted" style={{ fontSize: '0.75rem' }}>CHF {fx?.USDCHF ?? '—'} · CNY {fx?.USDCNY ?? '—'}</div>
+        <div className="stat-tile">
+          <div className="stat-label">{t(lang, 'fxCarryTitle')}</div>
+          <div className="stat-num mono">¥{fx?.USDJPY ?? '—'}</div>
+          <div className="stat-sub mono">CHF {fx?.USDCHF ?? '—'} · CNY {fx?.USDCNY ?? '—'}</div>
         </div>
-        <div>
-          <div className="eyebrow">SENTIMENT REGIME</div>
-          <div className="serif-num" style={{ fontSize: '1.85rem', margin: '4px 0' }}>{fng?.score ?? '—'} / 100</div>
-          <div className="mono muted" style={{ fontSize: '0.75rem' }}>{fng?.classification || 'Neutral'}</div>
+        <div className="stat-tile">
+          <div className="stat-label">{t(lang, 'fearGreedTitle')}</div>
+          <div className="stat-num mono">{fng?.score ?? '—'} / 100</div>
+          <div className="stat-sub">{fng?.classification || ''}</div>
         </div>
-        <div>
-          <div className="eyebrow">STABLECOIN FLOAT (DEFILLAMA)</div>
-          <div className="serif-num" style={{ fontSize: '1.85rem', margin: '4px 0' }}>${llama?.top_stablecoins_mcap_billion_usd ?? '—'}B</div>
-          <div className="mono muted" style={{ fontSize: '0.75rem' }}>{mesh?.connectors_count ?? 13} public feeds synchronized</div>
+        <div className="stat-tile">
+          <div className="stat-label">{t(lang, 'stablecoinTitle')}</div>
+          <div className="stat-num mono">${llama?.top_stablecoins_mcap_billion_usd ?? '—'}B</div>
         </div>
       </div>
 
-      <div className="workspace-split-equal" style={{ paddingTop: 0, paddingBottom: 0 }}>
-        {/* Left: 24/7 HIP-3 Equity & Commodity Perps */}
-        <div className="col-divider-right">
-          <div className="section-block">
-            <div className="section-head">
-              <h3 className="section-title">Hyperliquid HIP-3 24/7 Equity & Commodity Perps</h3>
-              <span className="section-note">Live mark, annualized funding & 24h notional</span>
-            </div>
-            <table className="ledger-table mono">
-              <thead>
-                <tr>
-                  <th>Contract</th>
-                  <th className="num">Mark</th>
-                  <th className="num">24h</th>
-                  <th className="num">Funding APR</th>
-                  <th className="num">24h Vol</th>
-                  <th className="num">Structure</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(markets?.xyz_equity_perps || []).slice(0, 11).map((q: any) => (
-                  <tr key={q.symbol}>
-                    <td><strong>{q.symbol}</strong></td>
-                    <td className="num">${Number(q.price).toLocaleString()}</td>
-                    <td className={`num ${q.change_24h_pct >= 0 ? 'pos' : 'neg'}`}>{fmtSignedPct(q.change_24h_pct)}</td>
-                    <td className={`num ${q.funding_annual_pct < 0 ? 'pos' : ''}`}>{fmtSignedPct(q.funding_annual_pct)}</td>
-                    <td className="num muted">${(Number(q.volume_24h_usd || 0) / 1e6).toFixed(1)}M</td>
-                    <td className="num">
-                      <button
-                        type="button"
-                        className="ctl ctl-xs"
-                        onClick={() =>
-                          onLoadCarryCombo(
-                            `${q.symbol.replace('xyz:', '')} Market-Neutral Pair`,
-                            `Isolate 24/7 ${q.symbol} alpha & funding (${q.funding_annual_pct}% APR) hedged against xyz:XYZ100.`,
-                            [
-                              { symbol: q.symbol, side: q.funding_annual_pct <= 0 ? 'LONG' : 'SHORT', weight: 0.5, leverage: 2 },
-                              { symbol: 'xyz:XYZ100', side: q.funding_annual_pct <= 0 ? 'SHORT' : 'LONG', weight: 0.5, leverage: 2 },
-                            ]
-                          )
-                        }
-                      >
-                        Pair
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="section-block">
-            <div className="section-head">
-              <h3 className="section-title">Polymarket & Kalshi Binary Event Markets</h3>
-              <span className="section-note">Implied event probabilities</span>
-            </div>
-            <table className="ledger-table">
-              <thead>
-                <tr>
-                  <th>Venue</th>
-                  <th>Contract Question</th>
-                  <th className="num">Implied YES</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(markets?.polymarket || []).slice(0, 4).map((m: any) => (
-                  <tr key={m.symbol}>
-                    <td className="mono muted" style={{ fontSize: '0.73rem' }}>POLY</td>
-                    <td>{m.question}</td>
-                    <td className="num mono" style={{ fontWeight: 600 }}>{(m.yes_price * 100).toFixed(1)}%</td>
-                  </tr>
-                ))}
-                {(mesh?.kalshi_events || []).slice(0, 4).map((k: any) => (
-                  <tr key={k.ticker}>
-                    <td className="mono muted" style={{ fontSize: '0.73rem' }}>KALSHI</td>
-                    <td>{k.title}</td>
-                    <td className="num mono" style={{ fontWeight: 600 }}>{(k.yes_prob * 100).toFixed(1)}%</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: 44 }}>
+        <div>
+          <h2 className="sec-title" style={{ marginBottom: 12 }}>{t(lang, 'xyzPerpsTitle')}</h2>
+          <div className="rh-list">
+            {(markets?.xyz_equity_perps || []).slice(0, 10).map((q: any) => (
+              <div key={q.symbol} className="rh-row">
+                <div>
+                  <div className="rh-row-title">{q.symbol.replace('xyz:', '')}</div>
+                  <div className="rh-row-sub mono">
+                    {t(lang, 'fundingApr')} {fmtPct(q.funding_annual_pct)} · ${(Number(q.volume_24h_usd || 0) / 1e6).toFixed(1)}M
+                  </div>
+                </div>
+                <MiniSparkline seed={q.symbol} changePct={q.change_24h_pct} />
+                <div className="rh-row-right">
+                  <div>
+                    <div className="mono" style={{ fontWeight: 700 }}>${Number(q.price).toLocaleString()}</div>
+                    <button
+                      type="button"
+                      className="pill-btn"
+                      style={{ padding: '2px 8px', fontSize: '0.72rem', marginTop: 3 }}
+                      onClick={() =>
+                        onLoadCarryCombo(
+                          `${q.symbol.replace('xyz:', '')} Beta-Neutral Pair`,
+                          `24/7 ${q.symbol} hedged against xyz:XYZ100`,
+                          [
+                            { symbol: q.symbol, side: q.funding_annual_pct <= 0 ? 'LONG' : 'SHORT', weight: 0.5, leverage: 2 },
+                            { symbol: 'xyz:XYZ100', side: q.funding_annual_pct <= 0 ? 'SHORT' : 'LONG', weight: 0.5, leverage: 2 },
+                          ]
+                        )
+                      }
+                    >
+                      {t(lang, 'pairTradeBtn')}
+                    </button>
+                  </div>
+                  <span className={`price-chip mono ${q.change_24h_pct >= 0 ? 'up' : 'down'}`}>
+                    {fmtPct(q.change_24h_pct)}
+                  </span>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
 
-        {/* Right: Cross-Exchange Funding Arb + SEC EDGAR + Headlines */}
         <div>
-          <div className="section-block">
-            <div className="section-head">
-              <h3 className="section-title">CEX × DEX Perpetual Funding Spread (OKX vs Hyperliquid)</h3>
-              <span className="section-note">Annualized carry differential</span>
-            </div>
-            <table className="ledger-table mono">
-              <thead>
-                <tr>
-                  <th>Asset</th>
-                  <th className="num">HL APR</th>
-                  <th className="num">OKX APR</th>
-                  <th className="num">Carry Spread</th>
-                  <th className="num">Basis</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(mesh?.okx_vs_hl_arb || []).map((a: any) => (
-                  <tr key={a.symbol}>
-                    <td><strong>{a.symbol}</strong></td>
-                    <td className="num">{fmtSignedPct(a.hl_funding_annual_pct)}</td>
-                    <td className="num">{fmtSignedPct(a.okx_funding_annual_pct)}</td>
-                    <td className="num pos" style={{ fontWeight: 600 }}>+{a.net_carry_edge_annual_pct.toFixed(2)}%</td>
-                    <td className="num muted">{a.price_spread_bps} bps</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="section-block">
-            <div className="section-head">
-              <h3 className="section-title">SEC EDGAR Filings & Macro Tape</h3>
-              <span className="section-note">Primary disclosures</span>
-            </div>
-            {(mesh?.sec_recent_filings || []).slice(0, 5).map((f: any, idx: number) => (
-              <div key={`sec-${idx}`} className="blotter-row" style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span>
-                  <strong className="mono">{f.ticker}</strong> · <span className="mono muted">Form {f.form}</span>
-                  {f.headline ? ` — ${f.headline}` : ''}
-                </span>
-                <a href={f.url} target="_blank" rel="noreferrer" className="mono" style={{ color: 'var(--signal)' }}>
-                  {f.filing_date} ↗
-                </a>
+          <h2 className="sec-title" style={{ marginBottom: 12 }}>{t(lang, 'cexArbTitle')}</h2>
+          <div className="rh-list" style={{ marginBottom: 28 }}>
+            {(mesh?.okx_vs_hl_arb || []).map((a: any) => (
+              <div key={a.symbol} className="rh-row" style={{ gridTemplateColumns: '1fr auto' }}>
+                <div>
+                  <div className="rh-row-title">{a.symbol}</div>
+                  <div className="rh-row-sub mono">
+                    HL {fmtPct(a.hl_funding_annual_pct)} · OKX {fmtPct(a.okx_funding_annual_pct)}
+                  </div>
+                </div>
+                <span className="price-chip mono up">+{a.net_carry_edge_annual_pct.toFixed(2)}%</span>
               </div>
             ))}
-            {(mesh?.live_headlines || []).slice(0, 4).map((n: any, idx: number) => (
-              <div key={`n-${idx}`} className="blotter-row">
-                <a href={n.url} target="_blank" rel="noreferrer">
-                  {n.title}
-                </a>
+          </div>
+
+          <h2 className="sec-title" style={{ marginBottom: 12 }}>{t(lang, 'eventsTitle')}</h2>
+          <div className="rh-list" style={{ marginBottom: 28 }}>
+            {(markets?.polymarket || []).slice(0, 4).map((m: any) => (
+              <div key={m.symbol} className="rh-row" style={{ gridTemplateColumns: '1fr auto' }}>
+                <div>
+                  <div style={{ fontWeight: 600, fontSize: '0.88rem' }}>{m.question}</div>
+                  <div className="rh-row-sub mono">Polymarket</div>
+                </div>
+                <span className="price-chip mono up">{(m.yes_price * 100).toFixed(1)}%</span>
               </div>
+            ))}
+          </div>
+
+          <h2 className="sec-title" style={{ marginBottom: 12 }}>{t(lang, 'filingsTitle')}</h2>
+          <div className="rh-list">
+            {(mesh?.sec_recent_filings || []).slice(0, 5).map((f: any, idx: number) => (
+              <a
+                key={idx}
+                href={f.url}
+                target="_blank"
+                rel="noreferrer"
+                className="rh-row"
+                style={{ gridTemplateColumns: '1fr auto' }}
+              >
+                <div>
+                  <div className="rh-row-title">{f.ticker} · Form {f.form}</div>
+                  <div className="rh-row-sub">{f.headline || f.filing_date}</div>
+                </div>
+                <span className="mono muted" style={{ fontSize: '0.8rem' }}>{f.filing_date} ↗</span>
+              </a>
             ))}
           </div>
         </div>

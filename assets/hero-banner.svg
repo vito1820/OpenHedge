@@ -1,80 +1,56 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 340" width="1280" height="340">
-  <rect width="1280" height="340" fill="#FFFFFF" />
-  <rect x="0.5" y="0.5" width="1279" height="339" fill="none" stroke="#DCE3EC" stroke-width="1" />
+  <rect width="1280" height="340" rx="24" fill="#000000" />
+  <rect x="1" y="1" width="1278" height="338" rx="23" fill="none" stroke="#1F232B" stroke-width="2" />
 
-  <!-- Architectural Ledger Hairlines -->
-  <line x1="0" y1="54" x2="1280" y2="54" stroke="#DCE3EC" stroke-width="1" />
-  <line x1="736" y1="54" x2="736" y2="340" stroke="#DCE3EC" stroke-width="1" />
-  <line x1="0" y1="286" x2="1280" y2="286" stroke="#DCE3EC" stroke-width="1" />
-
-  <!-- Top Masthead Strip -->
-  <g transform="translate(48, 17)">
-    <g transform="skewX(-14)">
-      <rect x="0" y="9" width="5" height="11" fill="#1447CC" />
-      <rect x="7.5" y="0" width="5" height="20" fill="#1447CC" />
-      <rect x="15" y="5" width="5" height="15" fill="#081F3A" />
-    </g>
-    <text x="34" y="16" fill="#081F3A" font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif" font-size="16" font-weight="700" letter-spacing="-0.4">
-      OpenHedge
-    </text>
-    <text x="132" y="16" fill="#64768D" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5">
-      /  MULTI-POD EXECUTION &amp; SYNTHETIC STRUCTURING ENGINE
-    </text>
-  </g>
-  <text x="1232" y="33" text-anchor="end" fill="#007952" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="600">
-    ● 24/7 L2 &amp; OMS
+  <!-- Pure Wordmark (Zero Logo Mark) -->
+  <text x="56" y="64" fill="#FFFFFF" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', sans-serif" font-size="24" font-weight="750" letter-spacing="-0.8">
+    OpenHedge
+  </text>
+  <text x="196" y="63" fill="#6B7280" font-family="-apple-system, BlinkMacSystemFont, 'Inter', sans-serif" font-size="14" font-weight="500">
+    One-Person AI Multi-Pod Hedge Fund  ·  繁體 / 简体 / EN
   </text>
 
-  <!-- Left Editorial Pitch -->
-  <text x="48" y="138" fill="#081F3A" font-family="Georgia, 'Times New Roman', serif" font-size="56" font-weight="500" letter-spacing="-2.2">
-    One-Person Pod Shop.
+  <!-- Main Robinhood-Style Hero Value & Pitch -->
+  <text x="56" y="150" fill="#FFFFFF" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', sans-serif" font-size="60" font-weight="750" letter-spacing="-2.4">
+    $1,000,966.42
   </text>
-  <text x="48" y="182" fill="#3D516B" font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif" font-size="19.5" font-weight="450" letter-spacing="-0.3">
-    Structure beta-neutral multi-leg books across 24/7 Perps, Equities, and Polymarket.
+  <text x="58" y="186" fill="#00C805" font-family="-apple-system, BlinkMacSystemFont, 'Inter', sans-serif" font-size="19" font-weight="700">
+    +$42,810.50 (+4.47%)   ·   Portfolio Net Beta 0.00x   ·   0-bps Internal Dark-Pool Cross
   </text>
-  <text x="48" y="212" fill="#64768D" font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif" font-size="14.5">
-    Competing AI pods · 0.0 bps internal mid-price crossing · 13 zero-key public market feeds · SKILL.md &amp; MCP
+  <text x="58" y="226" fill="#9CA3AF" font-family="-apple-system, BlinkMacSystemFont, 'Inter', sans-serif" font-size="16">
+    Trade hedged multi-leg Combos across 24/7 Equity &amp; Crypto Perps, US Stocks, and Polymarket.
   </text>
 
-  <!-- Right Ledger Term Sheet Preview -->
-  <g transform="translate(768, 78)">
-    <text x="0" y="14" fill="#64768D" font-family="ui-monospace, SFMono-Regular, monospace" font-size="10.5" font-weight="700" letter-spacing="1.2">
-      INDICATIVE SYNTHETIC BOOK · BETA = 0.00x
-    </text>
-    <text x="464" y="16" text-anchor="end" fill="#081F3A" font-family="Georgia, serif" font-size="24">
-      108.42
-    </text>
+  <!-- Pills -->
+  <g transform="translate(56, 266)" font-family="-apple-system, BlinkMacSystemFont, 'Inter', sans-serif" font-size="13" font-weight="600">
+    <rect x="0" y="0" width="166" height="36" rx="18" fill="#121418" />
+    <text x="83" y="23" text-anchor="middle" fill="#FFFFFF">13 Zero-Key Feeds</text>
 
-    <!-- Synthetic Index Plot vs Unhedged Benchmark -->
-    <line x1="0" y1="82" x2="464" y2="82" stroke="#B8C5D6" stroke-dasharray="3 3" />
-    <polyline fill="none" stroke="#94A3B8" stroke-width="1.3" stroke-dasharray="3 3"
-      points="0,82 58,78 116,98 174,108 232,90 290,101 348,86 406,92 464,81" />
-    <polyline fill="none" stroke="#007952" stroke-width="2"
-      points="0,82 58,74 116,71 174,64 232,54 290,51 348,41 406,34 464,27" />
+    <rect x="178" y="0" width="196" height="36" rx="18" fill="#121418" />
+    <text x="276" y="23" text-anchor="middle" fill="#00C805">13F &amp; Whale Intent Lab</text>
 
-    <!-- Unboxed Hairline Leg Matrix -->
-    <g transform="translate(0, 126)" font-family="ui-monospace, SFMono-Regular, monospace" font-size="12">
-      <line x1="0" y1="0" x2="0" y2="20" stroke="#007952" stroke-width="2.5" />
-      <text x="10" y="15" fill="#007952" font-weight="700">+38%</text>
-      <text x="54" y="15" fill="#081F3A">xyz:NVDA 2x</text>
-
-      <line x1="232" y1="0" x2="232" y2="20" stroke="#007952" stroke-width="2.5" />
-      <text x="242" y="15" fill="#007952" font-weight="700">+17%</text>
-      <text x="286" y="15" fill="#081F3A">xyz:PLTR 2x</text>
-
-      <line x1="0" y1="34" x2="0" y2="54" stroke="#A44531" stroke-width="2.5" />
-      <text x="10" y="49" fill="#A44531" font-weight="700">−25%</text>
-      <text x="54" y="49" fill="#081F3A">xyz:XYZ100 2x</text>
-
-      <line x1="232" y1="34" x2="232" y2="54" stroke="#007952" stroke-width="2.5" />
-      <text x="242" y="49" fill="#007952" font-weight="700">+20%</text>
-      <text x="286" y="49" fill="#081F3A">POLY:TAIL 1x</text>
-    </g>
+    <rect x="386" y="0" width="224" height="36" rx="18" fill="#121418" />
+    <text x="498" y="23" text-anchor="middle" fill="#FFFFFF">SKILL.md · MCP · OpenAPI 3.1</text>
   </g>
 
-  <!-- Bottom Ledger Colophon -->
-  <g transform="translate(48, 317)" font-family="ui-monospace, SFMono-Regular, monospace" font-size="11.5" fill="#3D516B">
-    <text x="0" y="0">MANDATES: L/S DISPERSION · PERP FUNDING CARRY · 13F/FORM-4 SHADOW · MACRO CONVEXITY</text>
-    <text x="1184" y="0" text-anchor="end" fill="#1447CC">PYTHON STDLIB CORE · MIT LICENSE</text>
+  <!-- Right Robinhood Electric Green Curve -->
+  <g transform="translate(760, 48)">
+    <rect x="0" y="0" width="464" height="244" rx="20" fill="#0E1014" stroke="#1F232B" />
+    <text x="24" y="38" fill="#9CA3AF" font-family="-apple-system, sans-serif" font-size="13" font-weight="600">
+      AI Compute Alpha Shield (β = 0.00x)
+    </text>
+    <rect x="364" y="18" width="76" height="28" rx="8" fill="rgba(0, 200, 5, 0.16)" />
+    <text x="402" y="37" text-anchor="middle" fill="#00C805" font-family="ui-monospace, monospace" font-size="13" font-weight="700">
+      +8.42%
+    </text>
+
+    <line x1="24" y1="146" x2="440" y2="146" stroke="#1F232B" stroke-dasharray="3 5" stroke-width="1.5" />
+    <polyline fill="none" stroke="#00C805" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"
+      points="24,154 76,144 128,148 180,126 232,118 284,102 336,95 388,76 440,64" />
+    <circle cx="440" cy="64" r="5" fill="#00C805" />
+
+    <text x="24" y="216" fill="#9CA3AF" font-family="ui-monospace, monospace" font-size="12">
+      +38% xyz:NVDA  ·  +17% xyz:PLTR  ·  −20% xyz:INTC  ·  −25% xyz:XYZ100
+    </text>
   </g>
 </svg>

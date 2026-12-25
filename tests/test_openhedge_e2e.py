@@ -153,7 +153,13 @@ class TestOpenHedgeCore(unittest.TestCase):
             self.assertTrue(reg["ok"])
             magic = sdk.magic_combo("看好 AI 算力和英伟达，但怕美股崩盘")
             self.assertTrue(magic["ok"])
+            self.assertIn("name_zh_tw", magic)
             self.assertGreater(magic["retail_vs_openhedge"]["crash_protection_gain_pct"], 0.0)
+
+            with urllib.request.urlopen(f"{base}/api/chart?range=1M", timeout=10) as r:
+                ch = json.load(r)
+                self.assertTrue(ch["ok"])
+                self.assertGreater(len(ch["series"]), 5)
 
             # Test TradingView / n8n Auto-Hedge Webhook
             wh_req = urllib.request.Request(

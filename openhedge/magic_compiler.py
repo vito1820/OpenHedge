@@ -16,6 +16,7 @@ THEME_RULES: List[Dict[str, Any]] = [
         "keywords": ("ai", "算力", "芯片", "英伟达", "半导体", "nvda", "silicon", "gpu", "compute", "openai", "科技"),
         "name": "AI Compute Alpha Shield (Zero-Beta)",
         "name_zh": "AI 算力多头 + 纳指零 Beta 护甲",
+        "name_zh_tw": "AI 算力多頭 + 納指零 Beta 護甲",
         "naked_symbol": "xyz:NVDA",
         "thesis": "Capture 24/7 frontier AI silicon upside (xyz:NVDA + xyz:PLTR) while stripping out legacy chip drag (xyz:INTC) and Nasdaq-100 crash beta (xyz:XYZ100).",
         "optimize_mode": "beta_neutral",
@@ -30,6 +31,7 @@ THEME_RULES: List[Dict[str, Any]] = [
         "keywords": ("btc", "bitcoin", "比特币", "抄底", "crypto", "加密", "币", "插针", "eth", "sol", "coin"),
         "name": "Bitcoin Dip Buyer + Weekend Crash Shield",
         "name_zh": "加密抄底进攻 + 黄金与预测市场防插针护盾",
+        "name_zh_tw": "加密抄底進攻 + 黃金與預測市場防插針護盾",
         "naked_symbol": "BTC",
         "thesis": "Long BTC & high-beta crypto exchange operating leverage (xyz:COIN) cushioned by 24/7 Gold Perp, ETH L1 dilution short, and live Polymarket tail-event protection.",
         "optimize_mode": "risk_parity",
@@ -45,6 +47,7 @@ THEME_RULES: List[Dict[str, Any]] = [
         "keywords": ("carry", "收租", "费率", "套利", "稳健", "中性", "不赌方向", "funding", "yield", "躺赚", "delta"),
         "name": "24/7 Delta-Neutral Funding Yield Harvester",
         "name_zh": "全天候市场中性资金费率收租篮子",
+        "name_zh_tw": "全天候市場中性資金費率收租籃子",
         "naked_symbol": "BTC",
         "thesis": "Zero-direction funding carry harvester: long deeply negative-funding 24/7 perps (where crowded shorts pay longs hourly) paired against high positive-funding shorts.",
         "optimize_mode": "beta_neutral",
@@ -55,6 +58,7 @@ THEME_RULES: List[Dict[str, Any]] = [
         "keywords": ("黑天鹅", "危机", "日元", "加息", "美债", "避险", "衰退", "黄金", "macro", "crash", "tail", "tariff", "通胀", "gold"),
         "name": "Macro Black-Swan & Debasement Umbrella",
         "name_zh": "宏观黑天鹅危机保护伞 (黄金 + 做空高估值 Beta + 预测对冲)",
+        "name_zh_tw": "宏觀黑天鵝危機保護傘 (黃金 + 做空高估值 Beta + 預測對沖)",
         "naked_symbol": "xyz:XYZ100",
         "thesis": "Convex macro shock protection: long 24/7 Gold Perp (xyz:GOLD) & Polymarket tail contract funded by shorting high-beta Nasdaq-100 & retail momentum.",
         "optimize_mode": "risk_parity",
@@ -69,6 +73,7 @@ THEME_RULES: List[Dict[str, Any]] = [
         "keywords": ("tsla", "tesla", "特斯拉", "马斯克", "elon", "robotaxi"),
         "name": "Tesla Autonomous Alpha vs Nasdaq Beta",
         "name_zh": "特斯拉独立行情多头 + 剥离大盘与传统车企拖累",
+        "name_zh_tw": "特斯拉獨立行情多頭 + 剝離大盤與傳統車企拖累",
         "naked_symbol": "xyz:TSLA",
         "thesis": "Isolate 24/7 Tesla catalyst upside (xyz:TSLA) while hedging broad Nasdaq-100 macro drawdowns via xyz:XYZ100 and 24/7 Gold ballast.",
         "optimize_mode": "beta_neutral",
@@ -149,11 +154,13 @@ class MagicComboCompiler:
         # Optional LLM upgrade if user configured local Ollama or cloud API key
         combo_name = matched["name"]
         combo_name_zh = matched["name_zh"]
+        combo_name_zh_tw = matched.get("name_zh_tw", combo_name_zh)
         thesis = matched["thesis"]
         if len(explicit_syms) >= 2 and not matched.get("dynamic_carry"):
             joined = " + ".join(s.replace("xyz:", "") for s in explicit_syms[:3])
             combo_name = f"Custom {joined} Alpha + Crash Shield"
             combo_name_zh = f"{joined} 核心进攻 + 零 Beta 防崩护甲"
+            combo_name_zh_tw = f"{joined} 核心進攻 + 零 Beta 防崩護甲"
             thesis = f"Express directional conviction in {joined} while hedging broad market crash exposure via 24/7 xyz:XYZ100 short & Gold ballast."
 
         if LLM_RUNTIME.public_status()["configured"]:
@@ -181,6 +188,7 @@ class MagicComboCompiler:
                         seed_legs = parsed["legs"]
                         combo_name = str(parsed.get("name") or combo_name)
                         combo_name_zh = combo_name
+                        combo_name_zh_tw = combo_name
                         thesis = str(parsed.get("thesis") or thesis)
                 except Exception:
                     pass
@@ -204,6 +212,7 @@ class MagicComboCompiler:
             "prompt": text,
             "name": combo_name,
             "name_zh": combo_name_zh,
+            "name_zh_tw": combo_name_zh_tw,
             "thesis": thesis,
             "notional_usd": notional_usd,
             "legs": final_legs,

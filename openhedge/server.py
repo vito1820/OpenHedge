@@ -189,6 +189,87 @@ def make_handler(ctx: OpenHedgeAppContext, base_url_default: str):
                     self._send_json(ctx.market.hl.fetch_l2_book(resolved, depth=8))
                     return
 
+                if path == "/api/chart":
+                    rng = ((qs.get("range") or ["1D"])[0] or "1D").upper()
+                    sym_param = (qs.get("symbol") or [""])[0].strip()
+                    cfg_map = {
+                        "1D": ("15m", 64, 900_000),
+                        "1W": ("4h", 42, 14_400_000),
+                        "1M": ("1d", 30, 86_400_000),
+                        "3M": ("1d", 60, 86_400_000),
+                        "1Y": ("1d", 90, 86_400_000),
+                    }
+                    iv, pts, step_ms = cfg_map.get(rng, ("1h", 48, 3_600_000))
+                    now_t = int(time.time() * 1000)
+
+                    if sym_param:
+                        resolved = ctx.market.resolve_symbol(sym_param)
+                        q = ctx.market.get_quote(resolved)
+                        bars = (
+                            ctx.market.hl.fetch_candles(resolved, interval=iv if iv != "15m" else "1h", limit=pts)
+                            if q["venue"] in ("hl-perp", "hl-xyz")
+                            else ctx.market.equities.fetch_candles(resolved, limit=pts)
+                        )
+                        series = [{"t": int(b["t"]), "v": round(float(b["c"]), 4)} for b in bars if float(b.get("c", 0)) > 0]
+                        if len(series) < 4:
+                            px = float(q["price"])
+                            chg = float(q.get("change_24h_pct", 0.0)) / 100.0
+                            start_px = px / (1.0 + chg) if abs(1.0 + chg) > 0.1 else px
+                            series = [
+                                {"t": now_t - (24 - i) * 3_600_000, "v": round(start_px + (px - start_px) * (i / 24.0), 4)}
+                                for i in range(25)
+                            ]
+                        self._send_json({"ok": True, "symbol": resolved, "range": rng, "series": series})
+                        return
+
+                    # Master Portfolio NAV curve anchored to current live fund_nav_usd
+                    snap = ctx.exchange.compute_fund_snapshot()
+                    cur_nav = float(snap["fund"]["fund_nav_usd"])
+                    all_pos = [pos for pod in snap["pods"] for pos in pod.get("positions", [])]
+                    if not all_pos:
+                        series = [{"t": now_t - (pts - 1 - i) * step_ms, "v": round(cur_nav, 2)} for i in range(pts)]
+                        self._send_json({"ok": True, "range": rng, "series": series})
+                        return
+
+                    # Reconstruct recent portfolio fluctuations from top active legs' real candles
+                    top_pos = sorted(all_pos, key=lambda x: float(x["notional_usd"]), reverse=True)[:4]
+                    leg_curves = []
+                    for pos in top_pos:
+                        s = pos["symbol"]
+                        q = ctx.market.get_quote(s)
+                        bars = (
+                            ctx.market.hl.fetch_candles(s, interval="1h" if rng == "1D" else "1d", limit=pts)
+                            if q["venue"] in ("hl-perp", "hl-xyz")
+                            else ctx.market.equities.fetch_candles(s, limit=pts)
+                        )
+                        closes = [float(b["c"]) for b in bars if float(b.get("c", 0)) > 0]
+                        if len(closes) >= 5:
+                            sgn = 1.0 if pos["side"] == "LONG" else -1.0
+                            leg_curves.append((sgn * float(pos["notional_usd"]), closes, [int(b["t"]) for b in bars if float(b.get("c", 0)) > 0]))
+
+                    if not leg_curves:
+                        base_nav = float(snap["fund"]["master_capital"])
+                        series = [
+                            {"t": now_t - (24 - i) * step_ms, "v": round(base_nav + (cur_nav - base_nav) * (i / 24.0), 2)}
+                            for i in range(25)
+                        ]
+                    else:
+                        min_l = min(len(c[1]) for c in leg_curves)
+                        ts_ref = leg_curves[0][2][-min_l:]
+                        raw_deltas = []
+                        for i in range(min_l):
+                            d_usd = 0.0
+                            for signed_notional, closes, _ in leg_curves:
+                                sub = closes[-min_l:]
+                                last_px = sub[-1]
+                                d_usd += signed_notional * ((sub[i] - last_px) / last_px) if last_px > 0 else 0.0
+                            raw_deltas.append(d_usd)
+                        series = [{"t": ts_ref[i], "v": round(cur_nav + raw_deltas[i], 2)} for i in range(min_l)]
+                        series[-1]["v"] = round(cur_nav, 2)
+
+                    self._send_json({"ok": True, "range": rng, "series": series})
+                    return
+
                 if path == "/api/rivals":
                     quotes = ctx.market.refresh_quotes()
                     self._send_json({"rivals": ctx.market.rivals.list_rivals(quotes)})
