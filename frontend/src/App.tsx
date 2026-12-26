@@ -4,12 +4,12 @@ import { Toaster, toast } from 'sonner'
 import { ComboStudio } from './components/ComboStudio'
 import { FreeMeshView } from './components/FreeMeshView'
 import { IntentDecoderLab } from './components/IntentDecoderLab'
-import { AgentOnboardingModal, CommandPaletteModal, LLMConfigModal } from './components/Modals'
+import { AgentOnboardingModal, CommandPaletteModal, DataProvidersModal, LLMConfigModal } from './components/Modals'
 import { fmtPct, OrderTicketRail } from './components/OrderTicketRail'
 import { HeroScrubChart, MiniSparkline, type TimePoint } from './components/RobinhoodCharts'
 import { downloadComboStrategyCardPng } from './components/ShareCardExporter'
 import { localizeMandate, localizePod, localizeRival, t } from './i18n'
-import type { ComboLeg, IntentDossier, IntentPlaybook, Lang, PodItem } from './types'
+import type { ComboLeg, DataProviderItem, IntentDossier, IntentPlaybook, Lang, PodItem, SmartSignalItem } from './types'
 
 function fmtSignedMoney(v: number, digits = 2): string {
   const abs = Math.abs(v).toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits })
@@ -23,6 +23,16 @@ export const App: React.FC = () => {
   const [state, setState] = useState<any>(null)
   const [markets, setMarkets] = useState<any>(null)
   const [mesh, setMesh] = useState<any>(null)
+  const [smartSignals, setSmartSignals] = useState<SmartSignalItem[]>([])
+  const [dataProviders, setDataProviders] = useState<DataProviderItem[]>([])
+  const [homeSmartCat, setHomeSmartCat] = useState<'all' | 'congress' | 'insider' | '13f' | 'whale'>('all')
+  const [injectedTicketRecipe, setInjectedTicketRecipe] = useState<{
+    name: string
+    name_zh_tw?: string
+    name_zh?: string
+    thesis: string
+    legs: ComboLeg[]
+  } | null>(null)
   const [cycling, setCycling] = useState(false)
   const [activeMandate, setActiveMandate] = useState('all_weather_pod_shop')
 
@@ -40,6 +50,7 @@ export const App: React.FC = () => {
   const [cmdOpen, setCmdOpen] = useState(false)
   const [llmOpen, setLlmOpen] = useState(false)
   const [agentOpen, setAgentOpen] = useState(false)
+  const [providersOpen, setProvidersOpen] = useState(false)
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
@@ -78,15 +89,29 @@ export const App: React.FC = () => {
     }
   }, [chartRange, chartSymbol])
 
+  const loadSmartTape = useCallback(async () => {
+    try {
+      const res = await fetch('/api/smart-tape')
+      const data = await res.json()
+      if (data.ok) {
+        setSmartSignals(data.signals || [])
+        setDataProviders(data.providers?.providers || [])
+      }
+    } catch {
+      // ignore
+    }
+  }, [])
+
   useEffect(() => {
     loadAll()
+    loadSmartTape()
     fetch('/api/mesh')
       .then((r) => r.json())
       .then(setMesh)
       .catch(() => {})
     const iv = setInterval(loadAll, 8000)
     return () => clearInterval(iv)
-  }, [loadAll])
+  }, [loadAll, loadSmartTape])
 
   useEffect(() => {
     loadChart()
@@ -291,6 +316,9 @@ export const App: React.FC = () => {
           <div className="rh-actions">
             <button className="pill-btn mono" onClick={() => setCmdOpen(true)}>
               ⌘K
+            </button>
+            <button className="pill-btn" onClick={() => setProvidersOpen(true)}>
+              {t(lang, 'btnDataFeeds')}
             </button>
             <button className="pill-btn" onClick={() => setAgentOpen(true)}>
               {t(lang, 'btnAgents')}
@@ -504,6 +532,93 @@ export const App: React.FC = () => {
               })}
             </div>
 
+            {/* Smart Money Implied Edge Stream right on Home Screen (Congress · Form 4 Insiders · 13F Funds) */}
+            {smartSignals.length > 0 && (
+              <>
+                <div className="sec-header" style={{ flexWrap: 'wrap', gap: 10 }}>
+                  <h2 className="sec-title">{t(lang, 'smartFeedTitle')}</h2>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <div className="rev-seg">
+                      {(
+                        [
+                          ['all', t(lang, 'catAll')],
+                          ['congress', t(lang, 'catCongress')],
+                          ['insider', t(lang, 'catInsider')],
+                          ['13f', t(lang, 'cat13f')],
+                        ] as const
+                      ).map(([k, label]) => (
+                        <button key={k} type="button" className={homeSmartCat === k ? 'active' : ''} onClick={() => setHomeSmartCat(k)}>
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <button type="button" className="pill-btn" onClick={() => setTab('intent')}>
+                      {t(lang, 'viewAllSmartBtn')}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="rh-list">
+                  {(homeSmartCat === 'all' ? smartSignals : smartSignals.filter((s) => s.category === homeSmartCat))
+                    .slice(0, 4)
+                    .map((sig) => {
+                      const isBuy = sig.action === 'BUY'
+                      return (
+                        <div key={sig.id} className="rh-row" style={{ gridTemplateColumns: '1fr auto', alignItems: 'flex-start' }}>
+                          <div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                              <span className="rh-row-title">{sig.actor}</span>
+                              <span
+                                className="mono"
+                                style={{
+                                  padding: '2px 7px',
+                                  borderRadius: 6,
+                                  fontSize: '0.72rem',
+                                  fontWeight: 700,
+                                  background: isBuy ? 'var(--green-bg)' : 'var(--red-bg)',
+                                  color: isBuy ? 'var(--green)' : 'var(--red)',
+                                }}
+                              >
+                                {sig.action} {sig.ticker}
+                              </span>
+                              <span className="mono muted" style={{ fontSize: '0.76rem' }}>{sig.amount_display}</span>
+                            </div>
+                            <div className="rh-row-sub" style={{ marginBottom: 5 }}>
+                              {sig.role[lang]} · {sig.action_label[lang]}
+                            </div>
+                            <div style={{ fontSize: '0.8rem', color: 'var(--ink)', lineHeight: 1.45 }}>
+                              <strong className="up" style={{ marginRight: 5 }}>[{t(lang, 'impliedBadge')}]</strong>
+                              {sig.implied_value[lang]}
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
+                            <button
+                              type="button"
+                              className="pill-btn pill-green"
+                              style={{ padding: '6px 12px', fontSize: '0.76rem' }}
+                              onClick={() => {
+                                setInjectedTicketRecipe({ ...sig.hedged_recipe })
+                                window.scrollTo({ top: 0, behavior: 'smooth' })
+                                notify(
+                                  lang === 'en'
+                                    ? `Loaded hedged copy of ${sig.actor} (${sig.ticker}) into Order Ticket`
+                                    : lang === 'zh-TW'
+                                      ? `已將「${sig.actor} (${sig.ticker}) 零 Beta 對沖方案」載入右側下單卡`
+                                      : `已将“${sig.actor} (${sig.ticker}) 零 Beta 对冲方案”载入右侧下单卡`
+                                )
+                              }}
+                            >
+                              {t(lang, 'hedgedCopyBtn')}
+                            </button>
+                            <span className="muted mono" style={{ fontSize: '0.71rem' }}>{sig.source}</span>
+                          </div>
+                        </div>
+                      )
+                    })}
+                </div>
+              </>
+            )}
+
             {/* Open Multi-Leg Positions */}
             <div className="sec-header">
               <h2 className="sec-title">{t(lang, 'openBooksTitle')}</h2>
@@ -574,6 +689,7 @@ export const App: React.FC = () => {
             lang={lang}
             buyingPower={buyingPower}
             watchlist={watchlist}
+            injectedRecipe={injectedTicketRecipe}
             onSelectSymbolChart={(sym) => {
               setChartSymbol(sym)
               window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -593,11 +709,14 @@ export const App: React.FC = () => {
         <IntentDecoderLab
           lang={lang}
           rivals={rivals}
+          signals={smartSignals}
+          connectedProvidersCount={dataProviders.filter((p) => p.connected).length}
           selectedRivalId={selectedRivalId}
           onSelectRival={(id) => {
             setExternalDossier(null)
             setSelectedRivalId(id)
           }}
+          onOpenDataProviders={() => setProvidersOpen(true)}
           externalDossier={externalDossier}
           onDeployPlaybook={(pb: IntentPlaybook) =>
             executeCombo({
@@ -609,6 +728,23 @@ export const App: React.FC = () => {
               take_profit_pct: pb.take_profit_pct,
               stop_loss_pct: pb.stop_loss_pct,
               legs: pb.legs,
+            })
+          }
+          onDeploySignalRecipe={(sig: SmartSignalItem) =>
+            executeCombo({
+              pod_id: 'pod-cio-manual',
+              name:
+                lang === 'en'
+                  ? sig.hedged_recipe.name
+                  : lang === 'zh-TW'
+                    ? sig.hedged_recipe.name_zh_tw || sig.hedged_recipe.name
+                    : sig.hedged_recipe.name_zh || sig.hedged_recipe.name,
+              thesis: sig.hedged_recipe.thesis,
+              direction: 'FOLLOW',
+              notional_usd: 35000,
+              take_profit_pct: 11.0,
+              stop_loss_pct: 4.0,
+              legs: sig.hedged_recipe.legs,
             })
           }
           onOpenInStudio={(pb) => {
@@ -681,6 +817,23 @@ export const App: React.FC = () => {
         onRegistered={(msg) => {
           loadAll()
           toast.success(msg || 'OK')
+        }}
+      />
+
+      <DataProvidersModal
+        open={providersOpen}
+        onClose={() => setProvidersOpen(false)}
+        lang={lang}
+        providers={dataProviders}
+        onSaved={() => {
+          loadSmartTape()
+          notify(
+            lang === 'en'
+              ? 'Smart-Money Data Connectors updated'
+              : lang === 'zh-TW'
+                ? '已更新聰明錢與另類數據源設定'
+                : '已更新聪明钱与另类数据源设置'
+          )
         }}
       />
     </div>

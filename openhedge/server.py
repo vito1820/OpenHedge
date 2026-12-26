@@ -19,6 +19,7 @@ from openhedge.pods.intent_engine import IntentInferenceEngine
 from openhedge.pods.llm import LLM_RUNTIME
 from openhedge.pods.runner import PodArenaRunner
 from openhedge.providers.market_hub import MarketHub
+from openhedge.providers.smart_feeds import SmartMoneyHub
 from openhedge.quant_optimizer import QuantPortfolioEngine, SOLO_FUND_MANDATES
 
 
@@ -34,6 +35,8 @@ def build_openapi_spec(base_url: str) -> Dict[str, Any]:
         "servers": [{"url": base_url}],
         "paths": {
             "/api/state": {"get": {"operationId": "getFundState", "summary": "Get Master Fund NAV, Pods Leaderboard, Shadow Rivals, and Open Combos"}},
+            "/api/smart-tape": {"get": {"operationId": "getSmartMoneyTape", "summary": "Get live 13F Institutions, Non-Plan Form 4 Insiders, Capitol Hill Congress & Whale signals with Implied Value and Zero-Beta Hedged Recipes"}},
+            "/api/providers": {"get": {"operationId": "getDataProviders", "summary": "Inspect connected Smart-Money & Market Data Providers (Cuebook #1, Unusual Whales, Quiver, Massive, Quartr, FMP + 13 Zero-Key Feeds)"}},
             "/api/mesh": {"get": {"operationId": "getFreeDataMesh", "summary": "Get 13-source zero-key live macro, perps, FX, event odds, and SEC filings"}},
             "/api/pods/register": {"post": {"operationId": "registerAgentPod", "summary": "Register an external AI Agent as a funded Pod"}},
             "/api/combos/magic": {"post": {"operationId": "compileMagicCombo", "summary": "Compile a 1-sentence human market idea into a Beta-Neutral / Tail-Hedged Universal Combo"}},
@@ -50,6 +53,7 @@ class OpenHedgeAppContext:
     def __init__(self, db_path: Optional[str] = None) -> None:
         self.db = Database(db_path)
         self.market = MarketHub(self.db)
+        self.smart_hub = SmartMoneyHub(self.db, self.market.hl)
         self.exchange = OpenHedgeExchange(self.db, self.market)
         self.intent_engine = IntentInferenceEngine(self.market)
         self.quant = QuantPortfolioEngine(self.db, self.market, self.exchange)
@@ -273,6 +277,15 @@ def make_handler(ctx: OpenHedgeAppContext, base_url_default: str):
                 if path == "/api/rivals":
                     quotes = ctx.market.refresh_quotes()
                     self._send_json({"rivals": ctx.market.rivals.list_rivals(quotes)})
+                    return
+
+                if path == "/api/smart-tape":
+                    quotes = ctx.market.refresh_quotes()
+                    self._send_json(ctx.smart_hub.get_smart_money_tape(quotes))
+                    return
+
+                if path == "/api/providers":
+                    self._send_json(ctx.smart_hub.providers_status())
                     return
 
                 if path == "/api/llm/config":
@@ -515,6 +528,11 @@ def make_handler(ctx: OpenHedgeAppContext, base_url_default: str):
                         model=body.get("model"),
                     )
                     self._send_json({"ok": True, **status})
+                    return
+
+                if path == "/api/providers/config":
+                    status = ctx.smart_hub.configure_keys(body)
+                    self._send_json(status)
                     return
 
                 self._send_json({"ok": False, "error": f"Unknown endpoint: {path}"}, status=404)

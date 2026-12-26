@@ -104,6 +104,46 @@ export interface IntentPlaybook {
   stop_loss_pct: number
 }
 
+export interface SmartSignalItem {
+  id: string
+  category: 'congress' | 'insider' | '13f' | 'whale'
+  actor: string
+  role: Record<Lang, string>
+  source: string
+  provider_id: string
+  non_plan?: boolean
+  ticker: string
+  perp_symbol: string
+  action: 'BUY' | 'SELL'
+  action_label: Record<Lang, string>
+  amount_display: string
+  filing_date: string
+  url: string
+  conviction_score: number
+  implied_value: Record<Lang, string>
+  hedged_recipe: {
+    name: string
+    name_zh_tw?: string
+    name_zh?: string
+    thesis: string
+    legs: ComboLeg[]
+  }
+}
+
+export interface DataProviderItem {
+  id: string
+  name: string
+  price_tag?: string
+  diy_compare_price?: string
+  rank_badge: Record<Lang, string>
+  env_var: string
+  portal_url: string
+  domains: Record<Lang, string>
+  placeholder: string
+  connected: boolean
+  masked_key: string
+}
+
 export interface IntentDossier {
   subject_name: string
   archetype: string

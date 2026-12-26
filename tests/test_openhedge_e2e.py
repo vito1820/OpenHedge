@@ -161,6 +161,12 @@ class TestOpenHedgeCore(unittest.TestCase):
                 self.assertTrue(ch["ok"])
                 self.assertGreater(len(ch["series"]), 5)
 
+            with urllib.request.urlopen(f"{base}/api/smart-tape", timeout=15) as r:
+                stape = json.load(r)
+                self.assertTrue(stape["ok"])
+                self.assertGreaterEqual(len(stape["signals"]), 5)
+                self.assertEqual(stape["providers"]["providers"][0]["id"], "cuebook")
+
             # Test TradingView / n8n Auto-Hedge Webhook
             wh_req = urllib.request.Request(
                 f"{base}/api/webhooks/signal",

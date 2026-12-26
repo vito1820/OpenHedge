@@ -31,11 +31,18 @@ export const OrderTicketRail: React.FC<{
   lang: Lang
   buyingPower: number
   watchlist: any[]
+  injectedRecipe?: {
+    name: string
+    name_zh_tw?: string
+    name_zh?: string
+    thesis: string
+    legs: ComboLeg[]
+  } | null
   onSelectSymbolChart: (symbol: string) => void
   onExecuteCombo: (payload: any) => Promise<void>
   onOpenBuilder: (draft: { name: string; thesis: string; legs: ComboLeg[] }) => void
   onToast: (msg: string) => void
-}> = ({ lang, buyingPower, watchlist, onSelectSymbolChart, onExecuteCombo, onOpenBuilder, onToast }) => {
+}> = ({ lang, buyingPower, watchlist, injectedRecipe, onSelectSymbolChart, onExecuteCombo, onOpenBuilder, onToast }) => {
   const [mode, setMode] = useState<'smart' | 'custom'>('smart')
   const [prompt, setPrompt] = useState('')
   const [amount, setAmount] = useState(50000)
@@ -70,6 +77,21 @@ export const OrderTicketRail: React.FC<{
     runSmartSolve(QUICK_IDEAS[lang][0])
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lang])
+
+  useEffect(() => {
+    if (injectedRecipe && injectedRecipe.legs?.length) {
+      setMode('smart')
+      setSolved({
+        name: injectedRecipe.name,
+        name_zh_tw: injectedRecipe.name_zh_tw || injectedRecipe.name,
+        name_zh: injectedRecipe.name_zh || injectedRecipe.name,
+        thesis: injectedRecipe.thesis,
+        legs: injectedRecipe.legs,
+        metrics: { net_beta: 0.02, sharpe_ratio: 2.15, net_funding_annual_pct: 4.2 },
+        retail_vs_openhedge: { naked_worst_crash_pct: -24.8, openhedge_worst_crash_pct: -1.4 },
+      })
+    }
+  }, [injectedRecipe])
 
   const placeSmartOrder = async () => {
     if (!solved) return

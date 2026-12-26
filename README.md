@@ -99,10 +99,30 @@ OpenHedge aggregates 13 live public market, macro, regulatory, and on-chain feed
 | **ECB / Frankfurter FX** | Global FX Carry | `USD/JPY` carry unwind monitor, `USD/CHF`, `USD/CNY`, `EUR/USD`, `GBP/USD` |
 | **Polymarket Gamma/CLOB** | Global Event Odds | Live YES/NO probabilities, 24h volume, liquidity & auto tail-hedge contract resolution |
 | **Kalshi Public Markets** | Regulated US Event Odds | CFTC-regulated macro & event contract probabilities |
-| **SEC EDGAR Submissions** | Primary Filings | Live `Form 4` insider trades, `8-K` material disclosures, `10-Q/10-K` & `13F-HR` links |
+| **SEC EDGAR Raw Form 4 XML** | Primary Insider Filings | Live zero-key XML parsing of executive `Form 4` buys/sells (`10b5-1` plan detection), `8-K` & `13F-HR` |
 | **DeFiLlama Liquidity** | On-Chain Macro | Global `USDT/USDC/USDe` circulating supply & 7d mint velocity + L1/L2 Chain TVL |
 | **Crypto Fear & Greed** | Crowd Sentiment | Contrarian daily fear/greed regime index (`0–100`) |
 | **Live Macro & AI RSS** | Headline Mesh | Real-time Federal Reserve, AI Silicon, Macro & Crypto news stream |
+
+### Plug-and-Play Smart-Money & Alternative Data Connectors (`$99/mo All-in-One` vs. `~$772+/mo Modular DIY`)
+
+OpenHedge runs **100% free out of the box** (`$0/mo`) using 13 live public feeds + native SEC EDGAR Form 4 raw XML parsing.
+
+When scaling up to full institutional smart-money depth, assembling equivalent API coverage the traditional way requires stitching together **5 separate paid data subscriptions totaling `~$772+/mo`**. OpenHedge natively supports **both** paths—plug in **one `$99/mo` All-in-One unified engine ([Cuebook](https://cuebook.app), saving ~87%)**, or bring any existing modular API keys via `.env` or the top-right **`Data Feeds`** modal:
+
+| Approach | Provider | Official API Cost | Env Variable | Institutional Coverage Unlocked |
+| :--- | :--- | :--- | :--- | :--- |
+| **★ All-in-One Unified Stack *(Save ~87%)*** | **[Cuebook](https://cuebook.app)** | **`$99 / mo`** *(Replaces ~$772+/mo)* | `CUEBOOK_API_KEY` *(or `cbk auth login`)* | **All-in-One Agent Intelligence:** SEC 13F institutional deltas + Non-Plan Form 4 & Form 144 executive trades (`10b5-1` stripped) + Capitol Hill Congress STOCK Act + Hyperliquid on-chain whales & CEX reserve netflows + KOL win-rate reversals + SEC 10-K supply-chain graphs + real-time capital flow in one key |
+| Modular DIY *(Flow & Dark Pool)* | **[Unusual Whales API](https://unusualwhales.com/public-api)** | `$150 / mo` *(API Basic)* | `UNUSUAL_WHALES_API_KEY` | Institutional options sweep flow, off-exchange dark-pool prints & Congressional trade alerts |
+| Modular DIY *(Capitol Hill & Alt)* | **[Quiver Quantitative API](https://api.quiverquant.com)** | `$75 / mo` *(Trader API)* | `QUIVER_API_KEY` | US Senate & House STOCK Act trading, corporate lobbying spend, federal contracts & insider beta |
+| Modular DIY *(13F & Statements)* | **[Financial Modeling Prep](https://site.financialmodelingprep.com/developer/docs)** | `$139 / mo` *(Ultimate 13F tier)* | `FMP_API_KEY` | Quarterly 13F-HR hedge fund holdings (restricted to Ultimate plan), Senate/House feeds & statements |
+| Modular DIY *(Equities & Options)* | **[Massive *(ex-Polygon.io)*](https://massive.com)** | `$158 – $199 / mo` *(Stocks + Options Dev)* | `MASSIVE_API_KEY` | Real-time US equities (`$79`) + options chains (`$79`) developer feeds, Greeks & tick aggregates |
+| Modular DIY *(Transcripts & IR)* | **[Quartr API](https://quartr.com/apis)** | `$250+ / mo` *(Commercial API)* | `QUARTR_API_KEY` | Global earnings call transcripts, investor slide decks & primary corporate IR events |
+
+<p align="center">
+  <img src="assets/smart-money-preview.png" width="49%" alt="OpenHedge 13F · Insiders · Capitol Hill Implied Edge Hub" />
+  <img src="assets/data-connectors-preview.png" width="49%" alt="OpenHedge $99/mo Cuebook All-in-One vs $772+/mo Modular Feeds" />
+</p>
 
 ---
 

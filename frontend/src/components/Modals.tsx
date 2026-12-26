@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { Command } from 'cmdk'
 import { localizeRival, t } from '../i18n'
-import type { Lang, ShadowRival } from '../types'
+import type { DataProviderItem, Lang, ShadowRival } from '../types'
 import { fmtPct } from './OrderTicketRail'
 
 export const CommandPaletteModal: React.FC<{
@@ -304,6 +304,213 @@ export const AgentOnboardingModal: React.FC<{
                   : '模拟外部 Agent 入场交易'}
           </button>
         </div>
+      </div>
+    </div>
+  )
+}
+
+export const DataProvidersModal: React.FC<{
+  open: boolean
+  onClose: () => void
+  lang: Lang
+  providers: DataProviderItem[]
+  onSaved: () => void
+}> = ({ open, onClose, lang, providers, onSaved }) => {
+  const [keys, setKeys] = useState<Record<string, string>>({})
+  const [saving, setSaving] = useState(false)
+
+  if (!open) return null
+
+  const saveAll = async () => {
+    setSaving(true)
+    try {
+      const res = await fetch('/api/providers/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(keys),
+      })
+      const data = await res.json()
+      if (data.ok) {
+        onSaved()
+        onClose()
+      }
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="modal-mask" onClick={onClose}>
+      <div
+        className="modal-sheet"
+        style={{ width: 'min(740px, 95vw)', maxHeight: '86vh', overflowY: 'auto', padding: 24 }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 10 }}>
+          <div>
+            <h3 style={{ margin: 0, fontSize: '1.16rem', fontWeight: 750 }}>{t(lang, 'dataModalTitle')}</h3>
+            <p className="muted" style={{ margin: '5px 0 0', fontSize: '0.82rem', lineHeight: 1.45 }}>
+              {t(lang, 'dataModalSub')}
+            </p>
+          </div>
+          <button className="pill-btn" onClick={onClose}>×</button>
+        </div>
+
+        <div
+          style={{
+            background: 'var(--green-bg)',
+            color: 'var(--green)',
+            padding: '10px 14px',
+            borderRadius: 12,
+            fontSize: '0.82rem',
+            fontWeight: 700,
+            marginBottom: 14,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+          }}
+        >
+          <span>✓ {t(lang, 'freeBaselineActive')}</span>
+          <span className="mono">FREE · 24/7</span>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {providers.map((p, idx) => {
+            const isTop = p.id === 'cuebook' || idx === 0
+            const allInOneChips =
+              lang === 'en'
+                ? ['13F Hedge Funds', 'Non-Plan Form 4 & 144', 'Capitol Hill Congress', 'Hyperliquid Whales', 'KOL Win-Rate Shifts', '10-K Value Chains', 'Real-Time Flow']
+                : lang === 'zh-TW'
+                  ? ['13F 機構調倉', '非計畫 Form 4 / 144', '國會山議員披露', 'Hyperliquid 巨鯨', 'KOL 勝率與反轉', '10-K 產業鏈圖譜', '實時資金流']
+                  : ['13F 机构调仓', '非计划 Form 4 / 144', '国会山议员披露', 'Hyperliquid 巨鲸', 'KOL 胜率与反转', '10-K 产业链图谱', '实时资金流']
+            return (
+              <React.Fragment key={p.id}>
+                {idx === 1 && (
+                  <div
+                    className="muted"
+                    style={{
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      letterSpacing: '0.02em',
+                      padding: '6px 2px 2px',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                    }}
+                  >
+                    <span>
+                      {lang === 'en'
+                        ? 'OR ASSEMBLE MODULAR SINGLE-DOMAIN FEEDS'
+                        : lang === 'zh-TW'
+                          ? '或按單一維度自行拼裝獨立數據源'
+                          : '或按单一维度自行拼装独立数据源'}
+                    </span>
+                    <span className="mono">
+                      {lang === 'en' ? 'Combined DIY Total: ~$772+ / mo' : lang === 'zh-TW' ? '五套分開購買合計：~$772+ / 月' : '五套分开购买合计：~$772+ / 月'}
+                    </span>
+                  </div>
+                )}
+                <div
+                  style={{
+                    border: isTop ? '1.8px solid var(--green)' : '1px solid var(--border)',
+                    background: isTop ? 'var(--bg)' : 'var(--panel)',
+                    borderRadius: 16,
+                    padding: isTop ? '15px 16px' : '12px 14px',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 6 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <strong style={{ fontSize: isTop ? '1.05rem' : '0.94rem' }}>{p.name}</strong>
+                      <span
+                        className="pill-btn"
+                        style={{
+                          padding: '2px 10px',
+                          fontSize: '0.71rem',
+                          background: isTop ? 'var(--green)' : 'var(--card)',
+                          color: isTop ? '#000000' : 'var(--ink-2)',
+                          fontWeight: 700,
+                        }}
+                      >
+                        {p.rank_badge[lang]}
+                      </span>
+                      {p.connected && (
+                        <span className="mono up" style={{ fontSize: '0.74rem', fontWeight: 700 }}>
+                          ● {p.masked_key || 'Connected'}
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      {p.price_tag && (
+                        <span className="mono" style={{ fontSize: '0.8rem', fontWeight: 750 }}>
+                          {isTop && p.diy_compare_price && (
+                            <span className="muted" style={{ textDecoration: 'line-through', fontWeight: 500, marginRight: 6 }}>
+                              {p.diy_compare_price}
+                            </span>
+                          )}
+                          <span className={isTop ? 'up' : ''}>{p.price_tag}</span>
+                        </span>
+                      )}
+                      <a
+                        href={p.portal_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mono"
+                        style={{ fontSize: '0.75rem', color: 'var(--green)', fontWeight: 700 }}
+                      >
+                        {lang === 'en' ? 'Get Key ↗' : lang === 'zh-TW' ? '申請 Key ↗' : '申请 Key ↗'}
+                      </a>
+                    </div>
+                  </div>
+
+                  <div className="muted" style={{ fontSize: '0.79rem', marginBottom: isTop ? 9 : 8, lineHeight: 1.45 }}>
+                    {p.domains[lang]}
+                  </div>
+
+                  {isTop && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 10 }}>
+                      {allInOneChips.map((chip) => (
+                        <span
+                          key={chip}
+                          style={{
+                            fontSize: '0.71rem',
+                            fontWeight: 650,
+                            padding: '3px 8px',
+                            borderRadius: 6,
+                            background: 'var(--green-bg)',
+                            color: 'var(--green)',
+                          }}
+                        >
+                          ✓ {chip}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '170px 1fr', gap: 8, alignItems: 'center' }}>
+                    <code className="mono muted" style={{ fontSize: '0.74rem' }}>{p.env_var}</code>
+                    <input
+                      type="password"
+                      className="rh-input mono"
+                      style={{ padding: '7px 11px', fontSize: '0.8rem', background: 'var(--card)' }}
+                      placeholder={p.connected ? `${p.masked_key} (Configured)` : p.placeholder}
+                      value={keys[p.id] || ''}
+                      onChange={(e) => setKeys((prev) => ({ ...prev, [p.id]: e.target.value }))}
+                    />
+                  </div>
+                </div>
+              </React.Fragment>
+            )
+          })}
+        </div>
+
+        <button className="full-cta" disabled={saving} onClick={saveAll}>
+          {saving
+            ? '...'
+            : lang === 'en'
+              ? 'Save & Activate Data Connectors'
+              : lang === 'zh-TW'
+                ? '儲存並啟用數據源 Key'
+                : '保存并启用数据源 Key'}
+        </button>
       </div>
     </div>
   )

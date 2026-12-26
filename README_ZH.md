@@ -68,6 +68,28 @@ python3 -m openhedge serve
 
 ---
 
+## 聪明钱与另类数据源插拔矩阵（`$99/月 All-in-One` vs `~$772+/月 单维度自拼装`）
+
+OpenHedge 开箱即内置 **13 路免 Key 实时全球数据底座 + SEC EDGAR Form 4 原生 XML 高管交易解析（`$0 / 月` 免费运行）**。
+
+如果你希望解锁全量机构级聪明钱深度，传统方案需要分别购买拼装 **5 套海外商业数据 API，每月合计高达 `~$772+ / 月`**。OpenHedge 在 `.env` 与右上角 **`数据源 Key`** 面板中同时支持两种接入路径——**一把 Key 全能打通（[Cuebook](https://cuebook.app) `$99 / 月` All-in-One，立省 ~87%）**，或复用你手头已有的任意单维度 API：
+
+| 接入范式 | 数据源名称 | 官方 API 月费参考 | 环境变量 | 覆盖能力（13F · 高管内幕 · 国会山 · 巨鲸暗池 · 产业链） |
+| :--- | :--- | :--- | :--- | :--- |
+| **★ All-in-One 全能底座 *(立省 ~87%)*** | **[Cuebook](https://cuebook.app)** | **`$99 / 月`** *(1 Key 顶替 ~$772+/月)* | `CUEBOOK_API_KEY` *(或 `cbk auth login`)* | **一站式 Agent 投研与聪明钱引擎**：单 Key 同时打通 SEC 13F 机构季度调仓、剔除 10b5-1 噪音的 Non-Plan Form 4 & Form 144 高管真金买卖、美国国会山议员披露、Hyperliquid 链上巨鲸与 CEX 净流向、KOL 历史胜率与多空反转、10-K 供应链图谱及实时资金流 |
+| 单维度拼装 *(期权与暗池)* | **[Unusual Whales API](https://unusualwhales.com/public-api)** | `$150 / 月` *(API Basic 档)* | `UNUSUAL_WHALES_API_KEY` | 美股大单期权异动（Options Flow）、场外暗池成交打印（Dark Pool Prints）与国会山 API |
+| 单维度拼装 *(国会与游说)* | **[Quiver Quantitative API](https://api.quiverquant.com)** | `$75 / 月` *(Trader API 档)* | `QUIVER_API_KEY` | 美国参众两院 STOCK 法案交易、企业国会游说支出、国防政府订单与内部人指标 |
+| 单维度拼装 *(13F 与财报三表)* | **[Financial Modeling Prep](https://site.financialmodelingprep.com/developer/docs)** | `$139 / 月` *(Ultimate 13F 档)* | `FMP_API_KEY` | 季度 13F-HR 对冲基金持仓明细（仅 Ultimate 档开放 13F API）、参众两院披露与财务三表 |
+| 单维度拼装 *(美股期权行情)* | **[Massive *(原 Polygon.io)*](https://massive.com)** | `$158 – $199 / 月` *(Stocks+Options Dev)* | `MASSIVE_API_KEY` | 美股现货（`$79`）+ 期权链（`$79`）开发者实时行情、希腊字母与聚合 K 线 |
+| 单维度拼装 *(电话会与投关)* | **[Quartr API](https://quartr.com/apis)** | `$250+ / 月` *(商业机构 API)* | `QUARTR_API_KEY` | 全球上市公司财报电话会议逐字稿、投资者路演 PPT 与一手投关披露 |
+
+<p align="center">
+  <img src="assets/smart-money-preview.png" width="49%" alt="OpenHedge 机构 13F · 高管内幕 · 国会山隐含价值情报中心" />
+  <img src="assets/data-connectors-preview.png" width="49%" alt="OpenHedge $99/月 Cuebook All-in-One vs $772+/月 独立数据源对比" />
+</p>
+
+---
+
 ## 全生态 Agent 10 秒无缝接入（支持所有主流 Agent 与自动化平台）
 
 OpenHedge 同时内置 **5 套标准接入协议**，无论你用哪款 Coding Agent、低代码平台还是看盘软件告警，都能直接化身为母基金旗下的新 Pod：
